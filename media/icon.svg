@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">
+  <!-- top bar, outer top-right corner notched for a rounded feel -->
+  <path d="M4 2h7v1h1v1h-8z"/>
+  <rect x="10" y="4" width="2" height="2"/>
+  <!-- middle bar with keyhole cut-out -->
+  <path fill-rule="evenodd" d="M6 6h4v2h-4z M7.6 7.75 L7.78 7.25 A.5 .5 0 1 1 8.22 7.25 L8.4 7.75 Z"/>
+  <rect x="4" y="8" width="2" height="2"/>
+  <!-- bottom bar, outer bottom-left corner notched -->
+  <path d="M4 10h8v2h-7v-1h-1z"/>
+</svg>

@@ -1,0 +1,202 @@
+{
+  "name": "securequest-vscode",
+  "displayName": "SecureQuest",
+  "publisher": "SecureQuest",
+  "description": "Security code scanner and secure coding trainer for JavaScript and TypeScript. Learn why each finding is risky and earn XP for verified fixes. Pro adds OWASP Top 10 checks, config file checks (secrets, GitHub Actions, Dockerfiles, Terraform, Kubernetes), AI explanations, and challenge missions.",
+  "version": "0.1.0",
+  "icon": "media/icon.png",
+  "license": "Apache-2.0",
+  "bugs": {
+    "url": "mailto:support@securequest.dev",
+    "email": "support@securequest.dev"
+  },
+  "homepage": "https://securequest.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SecureQuest-Git/securequest.git"
+  },
+  "keywords": [
+    "security",
+    "owasp",
+    "javascript",
+    "typescript",
+    "secure-coding",
+    "vulnerability",
+    "security-scanner",
+    "sast",
+    "learning"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters",
+    "Education",
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:typescript",
+    "onLanguage:javascript",
+    "onLanguage:json",
+    "onLanguage:jsonc",
+    "onLanguage:yaml",
+    "onLanguage:ini",
+    "onLanguage:properties",
+    "onLanguage:toml",
+    "onLanguage:dockerfile",
+    "onLanguage:terraform",
+    "onLanguage:github-actions-workflow",
+    "onLanguage:html",
+    "onLanguage:vue",
+    "onLanguage:svelte",
+    "onLanguage:handlebars",
+    "onLanguage:ejs",
+    "onLanguage:jade",
+    "onLanguage:pug",
+    "onLanguage:nunjucks",
+    "onLanguage:liquid",
+    "onLanguage:twig"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "be.scanFile",
+        "title": "SecureQuest: Scan Current File"
+      },
+      {
+        "command": "be.resetXP",
+        "title": "SecureQuest: Reset XP"
+      },
+      {
+        "command": "be.enterLicenseKey",
+        "title": "SecureQuest: Enter License Key"
+      },
+      {
+        "command": "be.upgrade",
+        "title": "SecureQuest: Upgrade to Pro"
+      },
+      {
+        "command": "be.pickTheme",
+        "title": "SecureQuest: Choose Theme"
+      },
+      {
+        "command": "be.togglePets",
+        "title": "SecureQuest: Toggle Bug Buddies On or Off"
+      },
+      {
+        "command": "be.nextPet",
+        "title": "SecureQuest: Switch Bug Buddy"
+      },
+      {
+        "command": "be.createCustomQuest",
+        "title": "SecureQuest: Create Custom Quest"
+      },
+      {
+        "command": "be.startChallenge",
+        "title": "SecureQuest: Start Challenge Mission"
+      },
+      {
+        "command": "be.reviewChallenge",
+        "title": "SecureQuest: Review Finished Mission"
+      },
+      {
+        "command": "be.revokeAiConsent",
+        "title": "SecureQuest: Turn Off AI Data Sharing"
+      },
+      {
+        "command": "be.explainFinding",
+        "title": "SecureQuest: Explain Finding with AI"
+      },
+      {
+        "command": "be.suggestRewrite",
+        "title": "SecureQuest: Suggest Secure Rewrite with AI"
+      },
+      {
+        "command": "be.exportWorkspaceReport",
+        "title": "SecureQuest: Export Workspace Report"
+      },
+      {
+        "command": "be.toggleProfessionalView",
+        "title": "SecureQuest: Switch Between Game and Professional View"
+      },
+      {
+        "command": "be.exportDashboard",
+        "title": "SecureQuest: Export Security Report (Markdown or CSV)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "secureQuest",
+          "title": "SecureQuest",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "secureQuest": [
+        {
+          "id": "be.questLog",
+          "name": "Quest Log",
+          "type": "webview",
+          "when": "!be.professionalView"
+        },
+        {
+          "id": "be.challenges",
+          "name": "Challenge Missions",
+          "type": "webview",
+          "when": "!be.professionalView"
+        },
+        {
+          "id": "be.themes",
+          "name": "Themes & Bug Buddies",
+          "type": "webview",
+          "when": "!be.professionalView",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "be.dashboard",
+          "name": "Security Dashboard",
+          "type": "webview",
+          "when": "be.professionalView"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SecureQuest",
+      "properties": {
+        "securequest.purchaseUrl": {
+          "type": "string",
+          "default": "https://securequest.dev/#pricing",
+          "scope": "application",
+          "description": "Page opened by SecureQuest upgrade buttons. Must be an HTTPS link on securequest.dev or Gumroad, or a URL on this machine."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "build": "npm run compile",
+    "compile": "tsc -p ./",
+    "pets:sprites": "npm run compile && node scripts/generate-pet-sprites.js",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.90.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "typescript-eslint": "^8.61.1",
+    "eslint": "^10.5.0",
+    "typescript": "^6.0.3",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0"
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  }
+}
