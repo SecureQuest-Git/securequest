@@ -2,6 +2,7 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { hasPro, PRO_ONLY_COMMANDS, proContent } from '../edition';
 import { analyzeDocument } from '../engine/analyzer';
+import { canonicalize } from '../engine/canonicalize';
 import { coreRules, rules } from '../rules';
 import { ruleLabels } from '../rules/labels';
 
@@ -171,5 +172,33 @@ suite('edition', () => {
 			this.skip();
 		}
 		assert.deepStrictEqual(proContent, { rules: [], challenges: [], quickFixes: {} });
+	});
+});
+
+suite('scanner speed on crafted files', () => {
+	// Each input is about 200,000 characters. Before the fix, time grew with the square of the length, and
+	// these took from several seconds to minutes. Now they take a few hundred milliseconds at most.
+	const repeated = (prefix: string, unit: string) => prefix + unit.repeat(Math.ceil(200_000 / unit.length));
+	const cases: Array<[string, string]> = [
+		['escaped quotes that never close', repeated("require('child_process').exec(", '\\"')],
+		['a quote that never closes', repeated('x = ', "'a")],
+		['templates that never close', repeated('', 'const a = `\n')],
+		['block comments that never close', repeated('', '/*\n')],
+		['a concatenation with an unclosed string', repeated('', "'a' + \"")],
+	];
+	for (const [name, source] of cases) {
+		test(`canonicalize and the free rules stay fast on ${name}`, () => {
+			const started = performance.now();
+			canonicalize(source);
+			for (const rule of coreRules) {
+				rule.scan(source);
+			}
+			const elapsed = Math.round(performance.now() - started);
+			assert.ok(elapsed < 1_500, `took ${elapsed}ms`);
+		});
+	}
+
+	test('an unclosed string only stops rewriting on its own line', () => {
+		assert.strictEqual(canonicalize("x = 'abc\nwindow['ev' + 'al'](y);").text, "x = 'abc\nwindow.eval(y);");
 	});
 });

@@ -6,14 +6,15 @@ import { canonicalize } from './engine/canonicalize';
 import { badgeDefinitions } from './gamification/badges';
 import { resolveFindings, TrackedFinding } from './gamification/resolution';
 import { challengeDefinitions, Challenge, challengeLanguage } from './gamification/challenges';
+import { practiceAction } from './gamification/practice';
 import { rules } from './rules';
 import { createLicenseStore, getPurchaseUrl, LicenseStore } from './licensing/license';
 import { requirePaid } from './licensing/gate';
 import { createUsageStore, FREE_DAILY_SUGGESTION_LIMIT } from './licensing/usage';
 import { createLimitLens } from './licensing/limitLens';
-import { QuestTemplate } from './gamification/quests';
+import { getTodayString, QuestTemplate } from './gamification/quests';
 import { createStateStore, DAILY_FIX_XP_CAP } from './state/store';
-import { ChallengesViewProvider, QuestLogProvider, THEME_STATE_KEY, ThemesViewProvider } from './ui/sidebarProvider';
+import { ChallengesViewProvider, QuestLogProvider, THEME_STATE_KEY, ThemesViewProvider, TOGGLE_SKILL_SCORES_COMMAND } from './ui/sidebarProvider';
 import { PROFESSIONAL_VIEW_CONTEXT, VIEW_MODE_STATE_KEY } from './ui/viewMode';
 import { getTheme, themes } from './ui/themes';
 import { getPet, PET_STATE_KEY, PetController, pets, PETS_ENABLED_STATE_KEY } from './ui/pets';
@@ -219,7 +220,7 @@ export function activate(context: vscode.ExtensionContext) {
 						showXPPopup(context, describeFixes(resolvedFixes), xpAwarded, currentTheme());
 					}
 					if (cappedFixes) {
-						const today = new Date().toISOString().slice(0, 10);
+						const today = getTodayString();
 						if (capMessageShownOn !== today) {
 							capMessageShownOn = today;
 							void vscode.window.showInformationMessage(`You've reached today's limit of ${DAILY_FIX_XP_CAP} XP from fixes. Your fixes still count for your code, and XP resumes tomorrow.`);
@@ -295,6 +296,10 @@ export function activate(context: vscode.ExtensionContext) {
 					void vscode.commands.executeCommand('be.reviewChallenge', challenge.id);
 				}
 			});
+			// A replay can still extend the streak far enough to earn a streak badge.
+			if (result.newBadges.length > 0 && !isProfessionalView()) {
+				showBadgePopup(context, badgeDefinitions.filter((badge) => result.newBadges.includes(badge.id)), currentTheme());
+			}
 			return;
 		}
 		if (isProfessionalView()) {
@@ -355,6 +360,14 @@ export function activate(context: vscode.ExtensionContext) {
 						};
 					}
 					actions.push(quickFix);
+				}
+				// Learn from the real finding: open the mission that practises this rule. Not offered inside a
+				// mission's own document, where the finding is the exercise.
+				const practice = challengeDocuments.has(document.uri.toString())
+					? undefined
+					: practiceAction(diagnostic, ruleId, stateStore.getState().completedChallengeIds ?? [], licenseStore.isPaid());
+				if (practice) {
+					actions.push(practice);
 				}
 				const line = diagnostic.range.start.line;
 				const indent = document.lineAt(line).text.match(/^\s*/)?.[0] ?? '';
@@ -603,6 +616,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
+	const toggleSkillScoresCommand = vscode.commands.registerCommand(TOGGLE_SKILL_SCORES_COMMAND, () => questLogProvider.toggleSkillScores());
 	const toggleProfessionalViewCommand = vscode.commands.registerCommand('be.toggleProfessionalView', async () => {
 		const switchingToProfessional = !isProfessionalView();
 		if (switchingToProfessional && !await requirePaid('Professional view', licenseStore)) {
@@ -670,6 +684,7 @@ export function activate(context: vscode.ExtensionContext) {
 		challengeReviewProvider,
 		challengeReviewChanged,
 		toggleProfessionalViewCommand,
+		toggleSkillScoresCommand,
 		registerRevokeAiConsent(context),
 		...(proFeatures?.disposables ?? registerFreeEditionStubs(licenseStore))
 	);

@@ -4,10 +4,15 @@ import { LicenseStore } from '../licensing/license';
 import { FREE_DAILY_SUGGESTION_LIMIT, UsageStore } from '../licensing/usage';
 import { XP_PER_LEVEL, StateStore } from '../state/store';
 import { challengeDefinitions } from '../gamification/challenges';
+import { computeSkillScore, SkillScore, weakestCategory } from '../gamification/skillScore';
+import { FLAME_ICON, StreakView, streakView } from '../gamification/streak';
 import { getTheme, themeCssVariables, themes } from './themes';
 import { getPet, PET_STATE_KEY, petPreviewDataUri, pets, PETS_ENABLED_STATE_KEY } from './pets';
 
 export const THEME_STATE_KEY = 'be.theme';
+/** Whether the Quest Log shows every Skill Score category, kept so a redraw does not close the list. */
+export const SKILL_SCORES_OPEN_STATE_KEY = 'be.skillScoresOpen';
+export const TOGGLE_SKILL_SCORES_COMMAND = 'be.toggleSkillScores';
 
 export class QuestLogProvider implements vscode.WebviewViewProvider {
 	private view: vscode.WebviewView | undefined;
@@ -23,7 +28,7 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
 		this.view = webviewView;
 		webviewView.webview.options = {
 			enableScripts: false,
-			enableCommandUris: ['be.toggleProfessionalView'],
+			enableCommandUris: ['be.toggleProfessionalView', TOGGLE_SKILL_SCORES_COMMAND],
 			localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
 		};
 		// Hiding the view destroys its webview, and writing to a destroyed webview throws.
@@ -36,6 +41,13 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
 	}
 
 	refresh(): void {
+		this.render();
+	}
+
+	/** Opens or closes the full Skill Score list, and remembers the choice across redraws and restarts. */
+	async toggleSkillScores(): Promise<void> {
+		const open = this.context.globalState.get<boolean>(SKILL_SCORES_OPEN_STATE_KEY, false);
+		await this.context.globalState.update(SKILL_SCORES_OPEN_STATE_KEY, !open);
 		this.render();
 	}
 
@@ -74,6 +86,11 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
           <span>${escapeHtml(badge.name)}${badge.proOnly && tier !== 'paid' ? ' [PRO]' : ''}</span>
         </div>`;
 		}).join('');
+		const skillScoresOpen = this.context.globalState?.get<boolean>(SKILL_SCORES_OPEN_STATE_KEY, false) ?? false;
+		const streak = streakView(state);
+		const streakHtml = renderStreak(streak);
+		const streakHint = streak.status === 'at-risk' ? '<div class="streak-hint">FIX ONE TODAY TO KEEP YOUR STREAK</div>' : '';
+		const skillHtml = renderSkillScore(computeSkillScore(state), tier === 'paid', skillScoresOpen);
 		const questsHtml = state.dailyQuests.map((quest) => {
 			const pips = Array.from({ length: quest.target }, (_, index) =>
 				`<span class="pip ${index < quest.progress ? 'filled' : ''}"></span>`
@@ -96,7 +113,15 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
     padding: 12px;
     line-height: 1.8;
   }
-	.level { color: var(--theme-accent); margin-bottom: 8px; }
+	.level-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+	.level { color: var(--theme-accent); }
+	.streak { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+	.streak svg { shape-rendering: crispEdges; }
+	.streak svg rect { fill: currentColor; }
+	.streak.active { color: #FF8C1A; }
+	.streak.at-risk { color: #FF8C1A; opacity: 0.55; }
+	.streak.none { color: var(--theme-highlight); opacity: 0.45; }
+	.streak-hint { font-size: 0.75em; color: var(--theme-highlight); margin-bottom: 8px; }
 	.tier { margin: 8px 0 12px; color: var(--theme-highlight); font-size: 0.75em; }
 	.tier.pro { color: var(--theme-accent); }
   .bar { display: flex; gap: 2px; margin: 10px 0; }
@@ -125,14 +150,36 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
 	.quest-pips { display: flex; gap: 3px; }
 	.pip { width: 10px; height: 10px; background: var(--theme-empty-segment); border: 1px solid var(--theme-background); }
 	.pip.filled { background: var(--theme-text); }
+	.skill h4 { color: var(--theme-accent); margin: 14px 0 8px; }
+	.skill-row { margin-bottom: 8px; }
+	.skill-label { font-size: 0.75em; margin-bottom: 4px; }
+	.skill-row .bar { margin: 0; }
+	.skill-row .seg { width: 10px; height: 10px; }
+	.skill-note { font-size: 0.7em; color: var(--theme-highlight); margin-bottom: 8px; }
+	.skill-tip { font-size: 0.75em; margin-bottom: 8px; }
+	.skill-toggle {
+		display: inline-block;
+		text-decoration: none;
+		margin-bottom: 10px;
+		padding: 6px 8px;
+		border: 1px solid var(--theme-accent);
+		color: var(--theme-accent);
+		font-size: 0.75em;
+	}
+	.skill-toggle:hover { background: var(--theme-accent); color: var(--theme-background); }
 </style></head>
 <body>
-  <div class="level">LEVEL ${state.level}</div>
+  <div class="level-row">
+    <div class="level">LEVEL ${state.level}</div>
+    ${streakHtml}
+  </div>
+  ${streakHint}
   <div class="tier ${tier === 'paid' ? 'pro' : ''}">${tierLine}</div>
   ${tier === 'paid' ? '<a class="dashboard-button" href="command:be.toggleProfessionalView">PROFESSIONAL DASHBOARD</a>' : ''}
   <div class="bar">${barHtml}</div>
   <div>${xpIntoLevel} / ${XP_PER_LEVEL} XP</div>
   <div class="fixed">FIXED: ${state.vulnerabilitiesFixed}</div>
+  ${skillHtml}
   <div class="badges">
     <h4>BADGES</h4>
     ${badgesHtml}
@@ -334,6 +381,61 @@ function renderPixelIcon(icon: string[], size: number): string {
 		pixel === '1' ? `<rect x="${x}" y="${y}" width="1" height="1" />` : []
 	));
 	return `<svg viewBox="0 0 8 8" width="${size}" height="${size}" aria-hidden="true">${pixels.join('')}</svg>`;
+}
+
+/**
+ * The Skill Score section: the overall score, the weakest category, and a button that shows one segment bar per OWASP
+ * category. Scriptless, like the rest: the button is a command link, and the extension remembers whether it is open.
+ */
+function renderSkillScore(skill: SkillScore, isPro: boolean, open: boolean): string {
+	if (skill.categories.length === 0) {
+		return '';
+	}
+	const missionsLocked = !isPro && skill.categories.some((category) => category.missionsTotal > 0);
+	const rows = skill.categories.map((category) => {
+		const parts: string[] = [];
+		if (category.missionsTotal > 0) {
+			parts.push(missionsLocked
+				? `missions [PRO]`
+				: `${category.missionsCompleted} of ${category.missionsTotal} missions`);
+		}
+		parts.push(`${category.fixes} ${category.fixes === 1 ? 'fix' : 'fixes'}`);
+		const filled = Math.round(category.score / 10);
+		const segments = Array.from({ length: 10 }, (_, index) => `<div class="seg ${index < filled ? 'filled' : ''}"></div>`).join('');
+		return `
+		<div class="skill-row" title="${escapeHtml(`${category.category}: ${category.score}/100, ${parts.join(', ')}`)}">
+			<div class="skill-label">${escapeHtml(`${category.code} ${category.shortName.toUpperCase()}`)}</div>
+			<div class="bar">${segments}</div>
+		</div>`;
+	}).join('');
+	const note = missionsLocked
+		? '<div class="skill-note">MISSIONS [PRO]: UP TO 60 MORE PER CATEGORY</div>'
+		: '';
+	const weakest = weakestCategory(skill);
+	const tip = weakest
+		? `WEAKEST: ${escapeHtml(`${weakest.code} ${weakest.shortName.toUpperCase()}`)}`
+		: 'EVERY CATEGORY MAXED';
+	return `
+	<div class="skill">
+		<h4>SKILL SCORE ${skill.overall} / 100</h4>
+		<div class="skill-tip">${tip}</div>
+		<a class="skill-toggle" href="command:${TOGGLE_SKILL_SCORES_COMMAND}">${open ? 'HIDE SCORES' : 'SEE ALL SCORES'}</a>
+		${open ? `<div class="skill-all">${note}${rows}</div>` : ''}
+	</div>`;
+}
+
+/**
+ * The streak: a flame and the number of days. Lit once today counts, dimmed while one fix today would keep it going,
+ * grey with no streak running.
+ */
+function renderStreak(streak: StreakView): string {
+	const days = `${streak.days} ${streak.days === 1 ? 'DAY' : 'DAYS'}`;
+	const tooltip = {
+		'active': `${streak.days}-day streak. Today counts. Best: ${streak.best}.`,
+		'at-risk': `${streak.days}-day streak. Fix a finding or solve a mission today to keep it. Best: ${streak.best}.`,
+		'none': `No streak. Fix a finding or solve a mission to start one. Best: ${streak.best}.`,
+	}[streak.status];
+	return `<div class="streak ${streak.status}" title="${escapeHtml(tooltip)}">${renderPixelIcon(FLAME_ICON, 14)}<span>${days}</span></div>`;
 }
 
 function escapeHtml(text: string): string {

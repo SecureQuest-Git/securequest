@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { getNewlyUnlockedBadges } from '../gamification/badges';
 import { QuestProgress, QuestTemplate, getTodayString, pickDailyQuests } from '../gamification/quests';
+import { extendStreak, StreakFields } from '../gamification/streak';
 
 const STATE_KEY = 'be.playerState';
 const CUSTOM_QUESTS_KEY = 'be.customQuests';
@@ -9,7 +10,7 @@ export const XP_PER_LEVEL = 300;
 export const DAILY_FIX_XP_CAP = 300;
 const MAX_REWARDED_KEYS = 5000;
 
-export interface PlayerState {
+export interface PlayerState extends StreakFields {
 	xp: number;
 	level: number;
 	vulnerabilitiesFixed: number;
@@ -159,6 +160,8 @@ export function createStateStore(context: vscode.ExtensionContext): StateStore {
 				reportedFixKeys: [...reportedKeys].slice(-MAX_REWARDED_KEYS),
 				completedChallengeIds: [...(state.completedChallengeIds ?? [])],
 				dailyQuests: state.dailyQuests.map((quest) => ({ ...quest })),
+				// Only a fix not already rewarded counts, so re-saving an old fix cannot keep a streak alive.
+				...(eligibleFixes.length > 0 || cappedFixes > 0 ? extendStreak(state) : {}),
 			};
 
 			for (const fix of eligibleFixes) {
@@ -220,10 +223,14 @@ export function createStateStore(context: vscode.ExtensionContext): StateStore {
 					[challengeId]: { code: solution.slice(0, MAX_SOLUTION_CHARS), completedAt: new Date().toISOString() },
 				};
 			if (completedIds.includes(challengeId)) {
-				const noXP = { newBadges: [], xpAwarded: 0, questsCompleted: 0 };
-				return solution === undefined
-					? Promise.resolve(noXP)
-					: writeState({ ...state, challengeSolutions }).then(() => noXP);
+				if (solution === undefined) {
+					return Promise.resolve({ newBadges: [], xpAwarded: 0, questsCompleted: 0 });
+				}
+				// A replay with a new solution is real practice, so it keeps the streak going, and can earn a streak badge.
+				const replayed: PlayerState = { ...state, challengeSolutions, ...extendStreak(state) };
+				const replayBadges = getNewlyUnlockedBadges(replayed).map((badge) => badge.id);
+				replayed.badges = [...state.badges, ...replayBadges];
+				return writeState(replayed).then(() => ({ newBadges: replayBadges, xpAwarded: 0, questsCompleted: 0 }));
 			}
 			const nextState: PlayerState = {
 				...state,
@@ -231,6 +238,7 @@ export function createStateStore(context: vscode.ExtensionContext): StateStore {
 				challengeSolutions,
 				xp: state.xp + xp,
 				badges: [...state.badges],
+				...extendStreak(state),
 			};
 			nextState.level = Math.floor(nextState.xp / XP_PER_LEVEL) + 1;
 			const newlyUnlocked = getNewlyUnlockedBadges(nextState);

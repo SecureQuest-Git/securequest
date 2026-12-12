@@ -21,6 +21,17 @@
 import { CanonicalText } from './canonicalize';
 
 const MAX_TAINT_CHARS = 500_000;
+/**
+ * Work limit for one pass, in loop steps: a fixed allowance plus a share per token. Real files measured at
+ * no more than 4 steps per token. Crafted input such as `res.send(req.query.a=a=a=…` needs a number of
+ * steps that grows with the square of its length, and without the limit a file near MAX_TAINT_CHARS would
+ * block the extension host for half an hour. Over the limit the file gets no taint findings; the rules
+ * still scan it as written.
+ */
+export const TAINT_BASE_STEPS = 200_000;
+export const TAINT_STEPS_PER_TOKEN = 30;
+
+class TaintBudgetExceeded extends Error {}
 /** Files that never read request input skip the pass entirely. */
 const MENTIONS_REQUEST_INPUT = /\b(?:req|request|ctx)\s*\??\.\s*(?:query|params|body|cookies|headers|request)\b/;
 
@@ -391,12 +402,17 @@ class Analyzer {
 	/** Destructuring patterns, from their opening bracket to their closing one, which the main pass skips. */
 	private readonly patterns = new Map<number, number>();
 	readonly uses: Use[] = [];
+	/** Loop steps taken so far. Past the budget the pass gives up, so a crafted file can't freeze the editor. */
+	steps = 0;
+	private readonly budget: number;
 
 	constructor(private readonly tokens: Token[]) {
+		this.budget = TAINT_BASE_STEPS + TAINT_STEPS_PER_TOKEN * tokens.length;
 		this.pairs = matchBrackets(tokens);
 		this.parents = new Int32Array(tokens.length).fill(-1);
 		const open: number[] = [];
 		for (let index = 0; index < tokens.length; index += 1) {
+			this.spend();
 			if (isCloser(tokens[index]) && this.pairs[index] >= 0) {
 				open.length = Math.max(0, open.lastIndexOf(this.pairs[index]));
 			}
@@ -407,10 +423,19 @@ class Analyzer {
 		}
 	}
 
+	private spend(): void {
+		this.steps += 1;
+		if (this.steps > this.budget) {
+			throw new TaintBudgetExceeded();
+		}
+	}
+
 	run(): void {
 		const { tokens } = this;
 		for (let index = 0; index < tokens.length; index += 1) {
+			this.spend();
 			for (let pops = this.popAt.get(index) ?? 0; pops > 0; pops -= 1) {
+				this.spend();
 				this.popScope();
 			}
 			const patternEnd = this.patterns.get(index);
@@ -459,6 +484,7 @@ class Analyzer {
 
 	private lookup(name: string): Taint | undefined {
 		for (let depth = this.scopes.length - 1; depth >= 0; depth -= 1) {
+			this.spend();
 			if (this.scopes[depth].has(name)) {
 				return this.scopes[depth].get(name) ?? undefined;
 			}
@@ -468,6 +494,7 @@ class Analyzer {
 
 	private assign(name: string, taint: Taint | null): void {
 		for (let depth = this.scopes.length - 1; depth >= 0; depth -= 1) {
+			this.spend();
 			if (this.scopes[depth].has(name)) {
 				this.scopes[depth].set(name, taint);
 				return;
@@ -480,6 +507,7 @@ class Analyzer {
 	private expressionEnd(start: number, stopAtComma: boolean): number {
 		const { tokens } = this;
 		for (let index = start; index < tokens.length; index += 1) {
+			this.spend();
 			const token = tokens[index];
 			if (index > start && token.newlineBefore && !continuesExpression(tokens[index - 1], token)) {
 				return index;
@@ -505,6 +533,7 @@ class Analyzer {
 		let depth = 0;
 		let inDefault = false;
 		for (let index = open; index <= close; index += 1) {
+			this.spend();
 			const token = tokens[index];
 			if (isOpener(token)) {
 				depth += 1;
@@ -532,6 +561,7 @@ class Analyzer {
 		const { tokens } = this;
 		let index = keyword + 1;
 		while (index < tokens.length) {
+			this.spend();
 			const target = tokens[index];
 			let names: Array<{ name: string; key?: string }>;
 			let after: number;
@@ -544,6 +574,7 @@ class Analyzer {
 				const bound = this.bindingNames(index, close);
 				names = bound;
 				for (const name of bound) {
+					this.spend();
 					this.declarations.add(name.index);
 				}
 				this.patterns.set(index, close);
@@ -554,6 +585,7 @@ class Analyzer {
 			// A TypeScript annotation, `const name: Type = value`.
 			if (isPunct(tokens[after], ':')) {
 				while (after < tokens.length && !isPunct(tokens[after], '=') && !isPunct(tokens[after], ';') && !isPunct(tokens[after], ',') && !tokens[after + 1]?.newlineBefore) {
+					this.spend();
 					after += 1;
 				}
 			}
@@ -570,6 +602,7 @@ class Analyzer {
 			}
 			const scope = this.scopes[this.scopes.length - 1];
 			for (const { name, key } of names) {
+				this.spend();
 				scope.set(name, taint ? { rep: key ? `${taint.rep}.${key}` : taint.rep, cleared: taint.cleared } : null);
 			}
 			if (!isPunct(tokens[end], ',')) {
@@ -606,6 +639,7 @@ class Analyzer {
 		}
 		const names = this.bindingNames(open, close);
 		for (const name of names) {
+			this.spend();
 			this.declarations.add(name.index);
 		}
 		const list = names.map((name) => name.name);
@@ -647,6 +681,7 @@ class Analyzer {
 			return -1;
 		}
 		for (let index = close + 2; index < Math.min(tokens.length, close + 20); index += 1) {
+			this.spend();
 			if (isPunct(tokens[index], '=>')) {
 				return index;
 			}
@@ -667,6 +702,7 @@ class Analyzer {
 			return -1;
 		}
 		for (let index = close + 2; index < Math.min(tokens.length, close + 20); index += 1) {
+			this.spend();
 			if (isPunct(tokens[index], '{') && !isPunct(tokens[index - 1], ':')) {
 				return index;
 			}
@@ -710,6 +746,7 @@ class Analyzer {
 			return;
 		}
 		for (let index = open + 1; index < close; index += 1) {
+			this.spend();
 			const token = tokens[index];
 			if (token.type !== 'name' || isMemberName(tokens, index)) {
 				continue;
@@ -731,6 +768,7 @@ class Analyzer {
 	/** The function called with the argument at `index`, looking no further out than `limit`. */
 	private enclosingCallee(index: number, limit: number): { full: string; last: string } | undefined {
 		for (let position = index - 1; position > limit; position -= 1) {
+			this.spend();
 			const token = this.tokens[position];
 			if (isCloser(token) && this.pairs[position] >= 0) {
 				position = this.pairs[position];
@@ -756,6 +794,7 @@ class Analyzer {
 		}
 		const parts = [previous.value];
 		for (let index = open - 2; index >= 1 && (isPunct(tokens[index], '.') || isPunct(tokens[index], '?.')) && tokens[index - 1].type === 'name'; index -= 2) {
+			this.spend();
 			parts.unshift(tokens[index - 1].value);
 		}
 		return { full: parts.join('.'), last: previous.value };
@@ -821,6 +860,7 @@ class Analyzer {
 		const found: Taint[] = [];
 		let followedCount = 0;
 		for (let index = start; index < end && followedCount < MAX_FOLLOWED_VALUES; index += 1) {
+			this.spend();
 			const token = tokens[index];
 			if (isOpener(token)) {
 				// A function body inside the expression runs later, if at all. Its values don't flow out.
@@ -869,6 +909,7 @@ class Analyzer {
 	private afterValue(position: number, end: number, cleared: Set<string>): number | undefined {
 		const { tokens } = this;
 		while (position < end) {
+			this.spend();
 			const member = memberAt(tokens, position);
 			if (!member) {
 				break;
@@ -901,6 +942,7 @@ class Analyzer {
 		let valueStart = index;
 		// Walk out one bracket at a time, checking the operators at each level.
 		for (let level = stack.length; level >= 0; level -= 1) {
+			this.spend();
 			const open = level > 0 ? stack[level - 1] : start - 1;
 			const close = level > 0 ? this.pairs[open] : end;
 			const segment = this.segment(valueStart, valueEnd, open + 1, close);
@@ -947,6 +989,7 @@ class Analyzer {
 						return undefined;
 					}
 					for (const rule of effect) {
+						this.spend();
 						cleared.add(rule);
 					}
 					valueStart = open - (callee.full === '?' ? 1 : callee.full.split('.').length * 2 - 1);
@@ -975,6 +1018,7 @@ class Analyzer {
 		const nonText = (token: Token) => (token.type === 'punct' && NON_TEXT_OPERATORS.has(token.value)) || (token.type === 'name' && NON_TEXT_WORDS.has(token.value));
 		let before = from - 1;
 		for (let index = valueStart - 1; index >= from; index -= 1) {
+			this.spend();
 			const token = tokens[index];
 			if (isCloser(token) && this.pairs[index] >= from) {
 				index = this.pairs[index];
@@ -990,6 +1034,7 @@ class Analyzer {
 		}
 		let after = to;
 		for (let index = valueEnd; index < to; index += 1) {
+			this.spend();
 			const token = tokens[index];
 			if (isOpener(token) && this.pairs[index] > index) {
 				index = this.pairs[index];
@@ -1014,6 +1059,7 @@ class Analyzer {
 			let depth = 0;
 			question = -1;
 			for (let index = delimiter - 1; index >= from; index -= 1) {
+				this.spend();
 				const token = tokens[index];
 				if (isCloser(token) && this.pairs[index] >= from) {
 					index = this.pairs[index];
@@ -1033,6 +1079,7 @@ class Analyzer {
 		}
 		let conditionStart = from;
 		for (let index = question - 1; index >= from; index -= 1) {
+			this.spend();
 			const token = tokens[index];
 			if (isCloser(token) && this.pairs[index] >= from) {
 				index = this.pairs[index];
@@ -1049,6 +1096,7 @@ class Analyzer {
 		const { tokens } = this;
 		let verdict: 'string' | undefined;
 		for (let index = start; index < end; index += 1) {
+			this.spend();
 			const token = tokens[index];
 			if (isPunct(token, '(')) {
 				const callee = this.calleeBefore(index);
@@ -1111,7 +1159,14 @@ export function analyzeTaint(source: string): TaintAnalysis {
 		return NO_TAINT;
 	}
 	const analyzer = new Analyzer(tokenize(source));
-	analyzer.run();
+	try {
+		analyzer.run();
+	} catch (error) {
+		if (error instanceof TaintBudgetExceeded) {
+			return NO_TAINT;
+		}
+		throw error;
+	}
 	const uses = analyzer.uses.sort((left, right) => left.start - right.start);
 	if (uses.length === 0) {
 		return NO_TAINT;

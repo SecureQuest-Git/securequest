@@ -5,8 +5,8 @@ TypeScript, including scripts in HTML, Vue and Svelte files, explains why each f
 verified fixes with XP, quests and badges.
 
 This repository is the **open-source core** of SecureQuest, licensed under the [Apache License 2.0](LICENSE).
-It contains the scanning engine, the five free rules, the game layer (XP, levels, daily quests, badges, Bug
-Buddies and themes), the free-tier limits and the license check.
+It contains the scanning engine, the five free rules, the game layer (XP, levels, streaks, daily quests, badges,
+the Security Skill Score, Bug Buddies and themes), the free-tier limits and the license check.
 
 **SecureQuest Pro** is not in this repository. Its OWASP Top 10 and configuration file checks, challenge
 missions, AI explanations and rewrites, one-click fixes, team rules and professional dashboard are

@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { getTodayString } from '../gamification/quests';
 
 const USAGE_STATE_KEY = 'be.dailyUsage';
-export const FREE_DAILY_SUGGESTION_LIMIT = 5;
+export const FREE_DAILY_SUGGESTION_LIMIT = 15;
 
 interface UsageState {
 	date: string;

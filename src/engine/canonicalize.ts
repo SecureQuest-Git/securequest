@@ -22,24 +22,37 @@ const SINGLE_QUOTED = String.raw`'(?:[^'\\\n]|\\.)*'`;
 const DOUBLE_QUOTED = String.raw`"(?:[^"\\\n]|\\.)*"`;
 const TEMPLATE = String.raw`\x60(?:[^\x60\\]|\\[\s\S])*\x60`;
 const QUOTED = `${SINGLE_QUOTED}|${DOUBLE_QUOTED}`;
+/**
+ * A string, template or block comment that is never closed, up to the end of its line (strings) or of the
+ * file (templates and comments). Patterns try it after the closed forms. Without it, an unclosed quote made
+ * the engine scan to the end of the line again from every quote after it, which is quadratic: a crafted
+ * 40,000-character line took over a second. Now the unclosed part is consumed once and left unchanged.
+ */
+const UNCLOSED = String.raw`'(?:[^'\\\n]|\\.)*|"(?:[^"\\\n]|\\.)*|\x60(?:[^\x60\\]|\\[\s\S])*|/\*[\s\S]*`;
+/** Strings with at most 500 characters inside, for declarations: only values up to that length are kept. */
+const SHORT_QUOTED = String.raw`'(?:[^'\\\n]|\\.){0,500}'|"(?:[^"\\\n]|\\.){0,500}"`;
+const SHORT_TEMPLATE = String.raw`\x60(?:[^\x60\\]|\\[\s\S]){0,500}\x60`;
 
 /** Names a rule looks for, so a local alias of one can be traced back to it. */
 const ALIASABLE = String.raw`document\.write|document|eval|Function|createHash|execSync|exec|localStorage|sessionStorage`;
 const OBJECT_PATH = String.raw`(?:[\w$]+\.)*`;
 
-const TOKENS = new RegExp(`${QUOTED}|${TEMPLATE}|/\\*[\\s\\S]*?\\*/|//[^\\n]*|\\\\u[0-9a-fA-F]{4}|\\\\u\\{[0-9a-fA-F]+\\}`, 'g');
+// Group 1 is an unclosed string, template or comment, which normalizeToken leaves alone.
+const TOKENS = new RegExp(`${QUOTED}|${TEMPLATE}|/\\*[\\s\\S]*?\\*/|//[^\\n]*|\\\\u[0-9a-fA-F]{4}|\\\\u\\{[0-9a-fA-F]+\\}|(${UNCLOSED})`, 'g');
 const ESCAPE = /\\x([0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})|\\u\{([0-9a-fA-F]+)\}/g;
 const WRAPPED_NAME = new RegExp(String.raw`\(\s*(?:\d+\s*,\s*)?${OBJECT_PATH}(${ALIASABLE})\s*\)(?=\s*\()`, 'g');
 const ALIAS_DECLARATION = new RegExp(String.raw`\b(?:const|let|var)\s+([\w$]+)\s*=\s*${OBJECT_PATH}(${ALIASABLE})(?:\.bind\([^)\n]*\))?\s*(?=[;\r\n]|$)`, 'gm');
 const DESTRUCTURE = /\b(?:const|let|var)\s*\{([^}\n]*)\}\s*=/g;
 const NAMED_IMPORT = /\bimport\s*\{([^}\n]*)\}\s*from\b/g;
 const RENAMED_MEMBER = new RegExp(String.raw`(${ALIASABLE})\s*(?::|\bas\b)\s*([\w$]+)`, 'g');
-const STRING_DECLARATION = new RegExp(String.raw`\b(?:const|let|var)\s+([\w$]+)\s*=\s*((?:${QUOTED}|${TEMPLATE})(?:\s*\+[^;\n]*)?)`, 'g');
+// The value is capped at 500 characters inside the quotes, so a declaration with an unclosed one costs at most that.
+const STRING_DECLARATION = new RegExp(String.raw`\b(?:const|let|var)\s+([\w$]+)\s*=\s*((?:${SHORT_QUOTED}|${SHORT_TEMPLATE})(?:\s*\+[^;\n]*)?)`, 'g');
 // `regex.exec(text)` is everywhere, so exec only counts as a sink when it's called bare or on child_process.
 const SINK_ARGUMENT = /((?:\b(?:createHash|setTimeout|setInterval|query|execute|raw|RegExp)|(?<![.\w$])(?:exec|execSync)|\b(?:child_process|cp)\.(?:exec|execSync))\s*\(\s*)([\w$]+)(?=\s*[,)])|(\[\s*)([\w$]+)(?=\s*\])/gi;
 const ASSIGNMENT = /(?<![.\w$])([\w$]+)\s*=(?![=>])/g;
 const PLAIN_TEMPLATE = /`([^`'"\\$\n]*)`/g;
-const CONCATENATION = new RegExp(`(?:${QUOTED})(?:\\s*\\+\\s*(?:${QUOTED}))+`, 'g');
+// Group 1 is a concatenation. A lone string or an unclosed one also matches, so the scan moves past it instead of retrying inside it.
+const CONCATENATION = new RegExp(`((?:${QUOTED})(?:\\s*\\+\\s*(?:${QUOTED}))+)|${QUOTED}|${UNCLOSED}`, 'g');
 const CONCATENATED_PART = new RegExp(QUOTED, 'g');
 const BRACKET_ACCESS = /\[\s*(?:'([A-Za-z_$][\w$]*)'|"([A-Za-z_$][\w$]*)")\s*\]/g;
 const QUOTED_KEY = /(?<=[{,]\s*)(?:'([A-Za-z_$][\w$]*)'|"([A-Za-z_$][\w$]*)")(?=\s*:)/g;
@@ -89,7 +102,10 @@ function decodeEscape(escape: string, ...codes: Array<string | undefined>): stri
 	return /^[\w$]$/.test(character) ? character : escape;
 }
 
-function normalizeToken([token]: RegExpExecArray): string {
+function normalizeToken([token, unclosed]: RegExpExecArray): string {
+	if (unclosed !== undefined) {
+		return token;
+	}
 	if (token.startsWith('/*') || token.startsWith('//')) {
 		return token.replace(/[^\r\n]/g, ' ');
 	}
@@ -165,7 +181,10 @@ function inlineSinkArguments(state: Mapped): Mapped {
 	});
 }
 
-function mergeConcatenation([expression]: RegExpExecArray): string {
+function mergeConcatenation([match, expression]: RegExpExecArray): string {
+	if (expression === undefined) {
+		return match;
+	}
 	const merged = Array.from(expression.matchAll(CONCATENATED_PART), ([part]) => part.slice(1, -1)).join('');
 	return merged.includes("'") ? `"${merged}"` : `'${merged}'`;
 }

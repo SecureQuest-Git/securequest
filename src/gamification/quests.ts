@@ -1,3 +1,5 @@
+import { localDateString } from './streak';
+
 export interface QuestTemplate {
 	id: string;
 	ruleId: string;
@@ -50,6 +52,7 @@ export function pickDailyQuests(customQuests: QuestTemplate[] = []): QuestProgre
 	}));
 }
 
+/** Today as YYYY-MM-DD on the player's own clock, so every daily reset happens at their local midnight. */
 export function getTodayString(): string {
-	return new Date().toISOString().slice(0, 10);
+	return localDateString();
 }

@@ -1,6 +1,9 @@
 import { PlayerState } from '../state/store';
 import { OWASP } from '../rules/owasp';
 import { challengeDefinitions } from './challenges';
+import { FLAME_ICON } from './streak';
+
+const STREAK_BADGES = [7, 30] as const;
 
 export interface BadgeDefinition {
   id: string;
@@ -100,6 +103,18 @@ const INJECTION_ICON = [
   '00011000',
 ];
 
+/** Two flames: the 30-day streak. */
+const TWIN_FLAME_ICON = [
+  '01000010',
+  '01100110',
+  '11100111',
+  '11110111',
+  '11111111',
+  '11011011',
+  '11011011',
+  '01111110',
+];
+
 const KEY_ICON = [
   '00111000',
   '00101000',
@@ -166,6 +181,22 @@ export const badgeDefinitions: BadgeDefinition[] = [
     icon: STAR_ICON,
     color: '#FFD700',
     isUnlocked: (state) => state.level >= 5,
+  },
+  {
+    id: 'streak-7',
+    name: 'On Fire',
+    description: `Kept a ${STREAK_BADGES[0]}-day streak.`,
+    icon: FLAME_ICON,
+    color: '#FF8C1A',
+    isUnlocked: (state) => (state.bestStreak ?? 0) >= STREAK_BADGES[0],
+  },
+  {
+    id: 'streak-30',
+    name: 'Eternal Flame',
+    description: `Kept a ${STREAK_BADGES[1]}-day streak.`,
+    icon: TWIN_FLAME_ICON,
+    color: '#4FC3F7',
+    isUnlocked: (state) => (state.bestStreak ?? 0) >= STREAK_BADGES[1],
   },
   {
     id: 'injection-slayer',
