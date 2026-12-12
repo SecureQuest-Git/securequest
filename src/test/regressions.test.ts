@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { analyzeDocument } from '../engine/analyzer';
 import { getTodayString } from '../gamification/quests';
 import { createStateStore } from '../state/store';
-import { openFile, removeFolder, replaceText, startExtension, tempFolder, wait } from './activation';
+import { openFile, removeFolder, replaceText, startExtension, stub, tempFolder, wait } from './activation';
 
 suite('regressions', function () {
 	this.timeout(30_000);
@@ -89,6 +89,41 @@ suite('regressions', function () {
 		await document.save();
 		await wait(300);
 		assert.ok(xp() > 0);
+	});
+
+	test('code examples in documents are not findings, and the same code in a source file is', async () => {
+		const example = '# Notes\n\n```js\neval(input);\nelement.innerHTML = input;\n```\n';
+		const found = async (name: string) => analyzeDocument(await openFile(folder, name, example), 'paid').length;
+		for (const name of ['notes.md', 'page.mdx', 'README.MARKDOWN', 'notes.txt', 'guide.rst', 'app.log']) {
+			assert.strictEqual(await found(name), 0, name);
+		}
+		for (const name of ['notes.js', 'notes.md.js', 'page.tsx']) {
+			assert.ok(await found(name) > 0, name);
+		}
+		const untitled = await vscode.workspace.openTextDocument({ language: 'markdown', content: example });
+		assert.strictEqual(analyzeDocument(untitled, 'paid').length, 0);
+		// Switching a source file's language must not hide its findings.
+		const source = await vscode.languages.setTextDocumentLanguage(await openFile(folder, 'app.js', example), 'markdown');
+		assert.ok(analyzeDocument(source, 'paid').length > 0);
+	});
+
+	test('Reset XP erases progress only after the player confirms', async () => {
+		const saved = { xp: 755, level: 3, vulnerabilitiesFixed: 0, fixedByRule: {}, badges: ['first-fix'], dailyQuestsDate: getTodayString(), dailyQuests: [], dailyFixedByRule: {} };
+		state.set('be.playerState', saved);
+		running = startExtension(state);
+		for (const [answer, expected] of [[undefined, 755], ['Reset Progress', 0]] as const) {
+			let modal: boolean | undefined;
+			const restore = stub(vscode.window, {
+				showWarningMessage: async (_message: string, options: vscode.MessageOptions) => { modal = options.modal; return answer; },
+			});
+			try {
+				await running.run('be.resetXP');
+			} finally {
+				restore();
+			}
+			assert.strictEqual(modal, true);
+			assert.strictEqual(xp(), expected);
+		}
 	});
 
 	test('a fix with a non-numeric XP value does not wipe saved XP', async () => {

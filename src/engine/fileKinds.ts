@@ -3,7 +3,8 @@
  * configuration files get rules written for their own format, so a YAML key is never read as JavaScript.
  *
  * - `env`: `.env` files hold secrets on purpose and are normally gitignored, so flagging them is noise.
- * - `skip`: generated files such as lockfiles, which nobody edits by hand.
+ * - `skip`: generated files such as lockfiles, which nobody edits by hand, and documents such as Markdown,
+ *   where risky code is an example rather than something that runs.
  */
 export type FileKind = 'code' | 'config' | 'github-workflow' | 'dockerfile' | 'terraform' | 'kubernetes' | 'env' | 'skip';
 
@@ -25,6 +26,9 @@ export const TEMPLATE_FILE = /\.(?:vue|svelte|html?|ejs|hbs|handlebars|mustache|
 const SCANNED_FILE = /(?:\.(?:js|jsx|ts|tsx|vue|svelte|html?|ejs|hbs|handlebars|mustache|pug|njk|liquid|twig|json|jsonc|ya?ml|ini|cfg|toml|properties|tf|dockerfile)|(?:^|[\\/])(?:Dockerfile(?:\.[^\\/]*)?|Containerfile|\.npmrc|\.pypirc))$/i;
 
 const LOCKFILES = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'composer.lock', 'poetry.lock', 'cargo.lock', 'gemfile.lock', '.terraform.lock.hcl']);
+
+const DOCUMENT_EXTENSION = /\.(?:md|mdx|markdown|txt|text|rst|adoc|asciidoc|log)$/i;
+const DOCUMENT_LANGUAGES = new Set(['markdown', 'mdx', 'restructuredtext', 'asciidoc', 'log', 'git-commit']);
 
 const CONFIG_EXTENSION = /\.(?:json|jsonc|json5|ya?ml|ini|cfg|conf|toml|properties)$/i;
 /** Package manager settings files, which often hold registry tokens. */
@@ -49,7 +53,8 @@ export function isWorkspaceScanFile(path: string): boolean {
 export function classifyFile(path: string, languageId: string, text: string): FileKind {
 	const name = baseName(path);
 	const lowerName = name.toLowerCase();
-	if (LOCKFILES.has(lowerName)) {
+	// The language only counts for a name without an extension, so switching a .js file's language hides nothing.
+	if (LOCKFILES.has(lowerName) || DOCUMENT_EXTENSION.test(name) || (!name.includes('.') && DOCUMENT_LANGUAGES.has(languageId))) {
 		return 'skip';
 	}
 	if (lowerName === '.env' || lowerName.startsWith('.env.') || lowerName.endsWith('.env') || languageId === 'dotenv') {

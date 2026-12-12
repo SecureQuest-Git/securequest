@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { debounceByDocument } from './engine/debounce';
 import { analyzeDocument, fileKindOf } from './engine/analyzer';
-import { CONFIG_KINDS, isWorkspaceScanFile, TEMPLATE_FILE, WORKSPACE_SCAN_GLOB } from './engine/fileKinds';
+import { CONFIG_KINDS, TEMPLATE_FILE, WORKSPACE_SCAN_GLOB } from './engine/fileKinds';
 import { canonicalize } from './engine/canonicalize';
 import { isInJsxChildren } from './engine/jsxContext';
 import { badgeDefinitions } from './gamification/badges';
@@ -268,7 +268,7 @@ export function activate(context: vscode.ExtensionContext) {
 	const changeListener = vscode.workspace.onDidChangeTextDocument((event) => {
 		if (['javascript', 'javascriptreact', 'typescript', 'typescriptreact'].includes(event.document.languageId)) {
 			updateDiagnosticsAfterTyping(event.document);
-			gradeChallengeDocument(event.document);
+			void gradeChallengeDocument(event.document);
 		} else if (['file', 'untitled'].includes(event.document.uri.scheme) && (TEMPLATE_FILE.test(event.document.fileName) || CONFIG_KINDS.includes(fileKindOf(event.document)))) {
 			updateDiagnosticsAfterTyping(event.document);
 		}
@@ -491,6 +491,15 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(uriHandler, { dispose: () => clearInterval(revalidateTimer) });
 
 	const resetXPCommand = vscode.commands.registerCommand('be.resetXP', async () => {
+		const confirm = 'Reset Progress';
+		const choice = await vscode.window.showWarningMessage(
+			'Reset all SecureQuest progress?',
+			{ modal: true, detail: 'This permanently erases your XP, level, badges, streak, fix history and finished missions, including the code you saved for them.' },
+			confirm
+		);
+		if (choice !== confirm) {
+			return;
+		}
 		await stateStore.resetAll();
 		refreshQuestViews();
 		void vscode.window.showInformationMessage('Progress reset.');

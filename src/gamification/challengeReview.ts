@@ -6,10 +6,10 @@ import { Challenge, challengeLanguage } from './challenges';
 export const CHALLENGE_REVIEW_SCHEME = 'securequest-review';
 
 /** A fence longer than any backtick run in the code, so the player's own code cannot end the block early. */
-function codeBlock(code: string, language = 'javascript'): string {
+function codeBlock(code: string, language: string): string {
 	const longestRun = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
 	const fence = '`'.repeat(Math.max(3, longestRun + 1));
-	return `${fence}javascript\n${code.trimEnd()}\n${fence}`;
+	return `${fence}${language}\n${code.trimEnd()}\n${fence}`;
 }
 
 function formatDate(iso: string): string {
