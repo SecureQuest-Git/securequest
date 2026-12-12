@@ -49,7 +49,7 @@ const PUNCTUATOR = /(?:>>>=|\.\.\.|===|!==|\*\*=|<<=|>>=|>>>|&&=|\|\|=|\?\?=|=>|
 const NAME = /[A-Za-z_$\u0080-￿][\w$\u0080-￿]*/y;
 const NUMBER = /(?:0[xXbBoO][\da-fA-F_]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d+)?)n?/y;
 /** After these words a `/` starts a regular expression rather than a division. */
-const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
+export const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
 
 function regexAllowed(previous: Token | undefined): boolean {
 	if (!previous) {
@@ -68,7 +68,7 @@ function regexAllowed(previous: Token | undefined): boolean {
 }
 
 /** The end of a regular expression literal starting at `start`, or -1 if the line ends first. */
-function regexEnd(text: string, start: number): number {
+export function regexEnd(text: string, start: number): number {
 	let inClass = false;
 	for (let position = start + 1; position < text.length; position += 1) {
 		const char = text[position];

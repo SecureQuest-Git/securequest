@@ -119,7 +119,9 @@ export function createStateStore(context: vscode.ExtensionContext): StateStore {
 			return rolled;
 		},
 
-		recordFixes(fixes) {
+		recordFixes(events) {
+			// One NaN would spread to the total and wipe the player's XP when it's saved.
+			const fixes = events.map((fix) => ({ ...fix, xp: Number.isFinite(fix.xp) ? fix.xp : 0 }));
 			const state = rollOverQuestsIfNeeded(withDefaults(readState()), readCustomQuests());
 			const rewardedKeys = new Set(state.rewardedFindingKeys ?? []);
 			const eligibleFixes: FixEvent[] = [];

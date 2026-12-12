@@ -3,6 +3,7 @@ import { debounceByDocument } from './engine/debounce';
 import { analyzeDocument, fileKindOf } from './engine/analyzer';
 import { CONFIG_KINDS, isWorkspaceScanFile, TEMPLATE_FILE, WORKSPACE_SCAN_GLOB } from './engine/fileKinds';
 import { canonicalize } from './engine/canonicalize';
+import { isInJsxChildren } from './engine/jsxContext';
 import { badgeDefinitions } from './gamification/badges';
 import { resolveFindings, TrackedFinding } from './gamification/resolution';
 import { challengeDefinitions, Challenge, challengeLanguage } from './gamification/challenges';
@@ -140,12 +141,14 @@ export function activate(context: vscode.ExtensionContext) {
 		let visible = tracked;
 		let hidden = 0;
 		if (tier === 'free') {
-			const seen = seenFindingKeys.get(documentKey) ?? new Set<string>();
+			const seen = seenFindingKeys.get(documentKey) ?? usageStore.getSeenToday(documentKey);
+			const seenBefore = seen.size;
 			for (const key of seen) {
 				if (!allKeys.has(key)) {
 					seen.delete(key);
 				}
 			}
+			const forgotten = seenBefore - seen.size;
 			const remaining = usageStore.getRemainingFree();
 			const alreadySeen = tracked.filter((finding) => seen.has(finding.key));
 			const brandNew = tracked.filter((finding) => !seen.has(finding.key));
@@ -154,8 +157,8 @@ export function activate(context: vscode.ExtensionContext) {
 			newlySurfaced.forEach((finding) => seen.add(finding.key));
 			seenFindingKeys.set(documentKey, seen);
 
-			if (newlySurfaced.length > 0) {
-				void usageStore.recordSuggestionsShown(newlySurfaced.length);
+			if (newlySurfaced.length > 0 || forgotten > 0) {
+				void usageStore.recordSuggestionsShown(documentKey, seen, newlySurfaced.length);
 			}
 			hidden = brandNew.length - newlySurfaced.length;
 			if (hidden > 0) {
@@ -172,9 +175,10 @@ export function activate(context: vscode.ExtensionContext) {
 
 	/**
 	 * 'save' compares against the last scan and awards XP for fixes. 'open' only shows the findings and
-	 * records them as the starting point, so opening a file never awards XP or shows a popup.
+	 * records them as the starting point, so opening a file never awards XP or shows a popup. 'scan' is the
+	 * Scan Current File command. It may see unsaved edits, so it also leaves fixes for the next save to reward.
 	 */
-	async function runAnalysis(document: vscode.TextDocument, trigger: 'save' | 'open' = 'save'): Promise<void> {
+	async function runAnalysis(document: vscode.TextDocument, trigger: 'save' | 'open' | 'scan'): Promise<void> {
 		const tier = licenseStore.getTier();
 		const { findings, visibleCount } = updateDiagnostics(document);
 		const { findings: customFindings, signatures } = await scanCustomRules(document);
@@ -189,7 +193,10 @@ export function activate(context: vscode.ExtensionContext) {
 		}));
 		const documentKey = document.uri.toString();
 		const previous = previousFindings.get(documentKey);
-		if (trigger === 'open') {
+		if (!previous && trigger !== 'open' && (visibleCount > 0 || customFindings.some((finding) => !finding.ignored))) {
+			void vscode.window.showInformationMessage('Security issue detected.');
+		}
+		if (trigger !== 'save') {
 			if (!previous) {
 				previousFindings.set(documentKey, { tier, tracked, ignored: allFindings.filter((finding) => finding.ignored).map((finding) => finding.fingerprint) });
 			}
@@ -232,8 +239,6 @@ export function activate(context: vscode.ExtensionContext) {
 					}
 				});
 			}
-		} else if (visibleCount > 0 || customFindings.some((finding) => !finding.ignored)) {
-			void vscode.window.showInformationMessage('Security issue detected.');
 		}
 
 		previousFindings.set(documentKey, { tier, tracked, ignored: allFindings.filter((finding) => finding.ignored).map((finding) => finding.fingerprint) });
@@ -242,7 +247,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}
 
-	const saveListener = vscode.workspace.onDidSaveTextDocument((document) => { void runAnalysis(document); });
+	const saveListener = vscode.workspace.onDidSaveTextDocument((document) => { void runAnalysis(document, 'save'); });
 	// Scan files when they appear in an editor, so findings (and the pets) show up without a save.
 	// Only files shown in an editor count: documents other extensions open in the background don't.
 	const scannedOnOpen = new Set<string>();
@@ -374,7 +379,10 @@ export function activate(context: vscode.ExtensionContext) {
 				const ignore = new vscode.CodeAction('Ignore this finding (securequest-ignore)', vscode.CodeActionKind.QuickFix);
 				ignore.diagnostics = [diagnostic];
 				const ignoreEdit = new vscode.WorkspaceEdit();
-				ignoreEdit.insert(document.uri, new vscode.Position(line, 0), `${indent}// securequest-ignore\n`);
+				const lineStart = new vscode.Position(line, 0);
+				// A .ts file can't hold JSX, and its `<Type>value` casts look like tags.
+				const inJsx = document.languageId !== 'typescript' && isInJsxChildren(document.getText(), document.offsetAt(lineStart));
+				ignoreEdit.insert(document.uri, lineStart, `${indent}${inJsx ? '{/* securequest-ignore */}' : '// securequest-ignore'}\n`);
 				ignore.edit = ignoreEdit;
 				actions.push(ignore);
 				return actions;
@@ -393,7 +401,7 @@ export function activate(context: vscode.ExtensionContext) {
 			void vscode.window.showWarningMessage('No active file to scan.');
 			return;
 		}
-		runAnalysis(editor.document);
+		void runAnalysis(editor.document, 'scan');
 	});
 
 	async function activateKey(key: string): Promise<void> {

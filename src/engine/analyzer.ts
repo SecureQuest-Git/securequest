@@ -20,8 +20,8 @@ export interface AnalysisFinding {
 
 // `#` covers configuration formats: YAML, TOML, INI, HCL and Dockerfiles. The rest are template comments:
 // HTML <!-- -->, Handlebars {{! }}, EJS <%# %>, and Nunjucks and Twig {# #}. JavaScript block comments
-// stay excluded on purpose (see the integrity tests).
-const IGNORE_COMMENT = String.raw`(?:\/\/|#|<!--|\{\{!(?:--)?|<%#|\{#)\s*securequest-ignore\b`;
+// stay excluded on purpose (see the integrity tests), except as {/* */}, the only comment JSX allows between tags.
+const IGNORE_COMMENT = String.raw`(?:(?:\/\/|#|<!--|\{\{!(?:--)?|<%#|\{#)\s*securequest-ignore\b|\{\/\*\s*securequest-ignore\b[^*]*\*\/\s*\})`;
 const IGNORE_SAME_LINE = new RegExp(IGNORE_COMMENT);
 const IGNORE_PREVIOUS_LINE = new RegExp(`^\\s*${IGNORE_COMMENT}`);
 /**
