@@ -1,8 +1,8 @@
 import typescriptEslint from "typescript-eslint";
 
 export default [{
-    files: ["**/*.ts"],
-}, {
+    // The checks need type information, which only the files in tsconfig.json have.
+    files: ["src/**/*.ts"],
     plugins: {
         "@typescript-eslint": typescriptEslint.plugin,
     },
