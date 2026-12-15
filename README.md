@@ -57,10 +57,6 @@ Open a JavaScript or TypeScript file and it's scanned straight away. The free ti
 + crypto.createHash('sha256')
 ```
 
-<p align="center">
-  <img src="https://securequest.dev/img/shot-xp.png" alt="Pixel-art popup reading plus 10 XP, Fixed: Weak hash" width="420">
-</p>
-
 ## What the free rules find
 
 | Rule | What it flags | Source |
