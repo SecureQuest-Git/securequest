@@ -1154,20 +1154,27 @@ function rewriteUses(source: string, uses: Use[]): TaintView {
 	};
 }
 
+/** Runs the pass over a file and reports the work it took. Counting steps, unlike timing, gives the same result every run. */
+export function traceRequestInput(source: string) {
+	const tokens = tokenize(source);
+	const analyzer = new Analyzer(tokens);
+	let gaveUp = false;
+	try {
+		analyzer.run();
+	} catch (error) {
+		if (!(error instanceof TaintBudgetExceeded)) {
+			throw error;
+		}
+		gaveUp = true;
+	}
+	return { uses: gaveUp ? [] : analyzer.uses, steps: analyzer.steps, tokenCount: tokens.length, gaveUp };
+}
+
 export function analyzeTaint(source: string): TaintAnalysis {
 	if (source.length > MAX_TAINT_CHARS || !MENTIONS_REQUEST_INPUT.test(source)) {
 		return NO_TAINT;
 	}
-	const analyzer = new Analyzer(tokenize(source));
-	try {
-		analyzer.run();
-	} catch (error) {
-		if (error instanceof TaintBudgetExceeded) {
-			return NO_TAINT;
-		}
-		throw error;
-	}
-	const uses = analyzer.uses.sort((left, right) => left.start - right.start);
+	const uses = traceRequestInput(source).uses.sort((left, right) => left.start - right.start);
 	if (uses.length === 0) {
 		return NO_TAINT;
 	}

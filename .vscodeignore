@@ -30,3 +30,6 @@ open-source/**
 !README.md
 !CHANGELOG.md
 terms/**
+# Local scratch files.
+element.js
+out/zz_probe.js

@@ -60,6 +60,14 @@ suite('license: Gumroad membership state', function () {
 		test(name, () => assert.strictEqual(isPurchaseActive(data, now), expected));
 	}
 
+	test('removing a license deletes the saved key', async () => {
+		const context = paidContext('existing-key', now);
+		const store = createLicenseStore(context);
+		await store.deactivate();
+		assert.strictEqual(store.isPaid(), false);
+		assert.ok(!JSON.stringify(context.globalState.get('be.license')).includes('existing-key'));
+	});
+
 	test('verifies keys against the SecureQuest product, not a configurable one', async () => {
 		let sentProductId: string | null = null;
 		await withFetch(async (_url, init) => {

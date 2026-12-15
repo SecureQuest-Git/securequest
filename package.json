@@ -73,6 +73,10 @@
         "title": "SecureQuest: Enter License Key"
       },
       {
+        "command": "be.removeLicenseKey",
+        "title": "SecureQuest: Remove License Key"
+      },
+      {
         "command": "be.upgrade",
         "title": "SecureQuest: Upgrade to Pro"
       },
