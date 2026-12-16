@@ -32,4 +32,5 @@ open-source/**
 terms/**
 # Local scratch files.
 element.js
+q2.js
 out/zz_probe.js
