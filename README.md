@@ -27,7 +27,7 @@ free rules, the game layer, the free-tier limits and the license check. SecureQu
 [isn't included here](#open-source-vs-pro).
 
 <p align="center">
-  <img src="https://securequest.dev/img/shot-finding.png" alt="VS Code with SecureQuest warnings on a hardcoded key, a SQL query and a weak hash, next to the Quest Log sidebar" width="820">
+  <img src="https://securequest.dev/img/shot-finding.png?v=4" alt="VS Code with SecureQuest warnings on a hardcoded key, a SQL query and a weak hash, next to the Quest Log sidebar" width="820">
   <br>
   <em>The full SecureQuest build with Pro active. The SQL check, missions, AI help and one-click fix are Pro features.</em>
 </p>
