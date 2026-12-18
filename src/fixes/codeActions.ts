@@ -1,9 +1,37 @@
 import * as vscode from 'vscode';
 import type { App } from '../app';
 import { FindingTarget, hasPro } from '../edition';
+import { fileKindOf } from '../engine/analyzer';
+import { CONFIG_KINDS } from '../engine/fileKinds';
 import { isInJsxChildren } from '../engine/jsxContext';
 import { practiceAction } from '../gamification/practice';
 import { quickFixes } from './quickFixes';
+
+const SCRIPT_LANGUAGES = new Set(['javascript', 'javascriptreact', 'typescript', 'typescriptreact']);
+const MARKUP_LANGUAGES = new Set(['html', 'xml']);
+
+/**
+ * The comment that silences a finding on the next line, in the file's own syntax, or undefined when the file
+ * has no comment syntax the scanner reads (JSON) or the right one is unclear (a Vue file mixes several).
+ */
+function ignoreComment(document: vscode.TextDocument, lineStart: vscode.Position): string | undefined {
+	const kind = fileKindOf(document);
+	if (CONFIG_KINDS.includes(kind)) {
+		return ['json', 'jsonc', 'json5'].includes(document.languageId) || /\.json5?c?$/i.test(document.fileName) ? undefined : '# securequest-ignore';
+	}
+	if (kind !== 'code') {
+		return undefined;
+	}
+	if (MARKUP_LANGUAGES.has(document.languageId)) {
+		return '<!-- securequest-ignore -->';
+	}
+	if (!SCRIPT_LANGUAGES.has(document.languageId)) {
+		return undefined;
+	}
+	// A .ts file can't hold JSX, and its `<Type>value` casts look like tags.
+	const inJsx = document.languageId !== 'typescript' && isInJsxChildren(document.getText(), document.offsetAt(lineStart));
+	return inJsx ? '{/* securequest-ignore */}' : '// securequest-ignore';
+}
 
 /** The lightbulb menu on a finding: AI help, a one-click fix, practice, and ignore. */
 export function registerCodeActions({ licenseStore, stateStore }: App, isMissionDocument: (document: vscode.TextDocument) => boolean): vscode.Disposable {
@@ -65,22 +93,24 @@ export function registerCodeActions({ licenseStore, stateStore }: App, isMission
 					actions.push(practice);
 				}
 				const line = diagnostic.range.start.line;
-				const indent = document.lineAt(line).text.match(/^\s*/)?.[0] ?? '';
-				const ignore = new vscode.CodeAction('Ignore this finding (securequest-ignore)', vscode.CodeActionKind.QuickFix);
-				ignore.diagnostics = [diagnostic];
-				const ignoreEdit = new vscode.WorkspaceEdit();
 				const lineStart = new vscode.Position(line, 0);
-				// A .ts file can't hold JSX, and its `<Type>value` casts look like tags.
-				const inJsx = document.languageId !== 'typescript' && isInJsxChildren(document.getText(), document.offsetAt(lineStart));
-				ignoreEdit.insert(document.uri, lineStart, `${indent}${inJsx ? '{/* securequest-ignore */}' : '// securequest-ignore'}\n`);
-				ignore.edit = ignoreEdit;
-				actions.push(ignore);
+				const comment = ignoreComment(document, lineStart);
+				if (comment) {
+					const indent = document.lineAt(line).text.match(/^\s*/)?.[0] ?? '';
+					const ignore = new vscode.CodeAction('Ignore this finding (securequest-ignore)', vscode.CodeActionKind.QuickFix);
+					ignore.diagnostics = [diagnostic];
+					const ignoreEdit = new vscode.WorkspaceEdit();
+					ignoreEdit.insert(document.uri, lineStart, `${indent}${comment}\n`);
+					ignore.edit = ignoreEdit;
+					actions.push(ignore);
+				}
 				return actions;
 			});
 		},
 	};
+	// Every file the scanner reads, so findings in workflows, Dockerfiles and HTML get the menu too.
 	return vscode.languages.registerCodeActionsProvider(
-		[{ language: 'javascript' }, { language: 'javascriptreact' }, { language: 'typescript' }, { language: 'typescriptreact' }],
+		[{ scheme: 'file' }, { scheme: 'untitled' }],
 		codeActionProvider,
 		{ providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }
 	);

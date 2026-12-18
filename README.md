@@ -74,7 +74,7 @@ is flagged just like `eval(input)`.
 > These are pattern-based checks. They can miss real issues and flag safe code, and they don't replace a security review.
 
 To silence a false positive, use the **Ignore this finding** quick fix, or add `// securequest-ignore` on the line or the
-line above.
+line above. In HTML the quick fix inserts `<!-- securequest-ignore -->` instead.
 
 ## The game layer
 
@@ -94,7 +94,7 @@ and fixes earn up to 300 XP a day.
 | **Rules** | 5 core rules | 50 rules: the core rules, plus checks mapped to the OWASP Top 10:2025 |
 | **Request-input tracking** | The engine (`src/engine/taint.ts`) | The rules that use it, such as SQL injection and path traversal |
 | **Configuration files** | | Secrets, `package.json`, GitHub Actions, Dockerfiles, Terraform, Kubernetes |
-| **Learning** | Explanation with every warning | 37 challenge missions, AI explanations and secure rewrite suggestions |
+| **Learning** | Explanation with every warning | 51 challenge missions (one for every rule), AI explanations and secure rewrite suggestions |
 | **Tools** | Ignore quick fix | One-click fixes, team rules, professional dashboard, Markdown and CSV reports |
 | **Suggestions** | Up to 15 new ones a day | Unlimited |
 

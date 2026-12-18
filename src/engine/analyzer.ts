@@ -85,13 +85,31 @@ export function scanBothForms<T extends { index?: number; length?: number }>(
 
 const SOURCE_CODE_ONLY: readonly FileKind[] = ['code'];
 
-export function fileKindOf(document: vscode.TextDocument): FileKind {
-	return classifyFile(document.fileName, document.languageId, document.getText());
+/**
+ * Documents whose kind is known without classifying them: a mission's untitled editor stands for a file, such
+ * as a GitHub workflow, that its missing file name can't reveal. Keyed by document URI.
+ */
+const fileKindOverrides = new Map<string, FileKind>();
+
+/** Sets the kind a document is scanned as, or clears it with `undefined`. */
+export function setFileKindOverride(uri: vscode.Uri, kind: FileKind | undefined): void {
+	if (kind) {
+		fileKindOverrides.set(uri.toString(), kind);
+	} else {
+		fileKindOverrides.delete(uri.toString());
+	}
 }
 
-export function analyzeDocument(document: vscode.TextDocument, tier: Tier): AnalysisFinding[] {
+export function hasFileKindOverride(document: vscode.TextDocument): boolean {
+	return fileKindOverrides.has(document.uri.toString());
+}
+
+export function fileKindOf(document: vscode.TextDocument): FileKind {
+	return fileKindOverrides.get(document.uri.toString()) ?? classifyFile(document.fileName, document.languageId, document.getText());
+}
+
+export function analyzeDocument(document: vscode.TextDocument, tier: Tier, kind: FileKind = fileKindOf(document)): AnalysisFinding[] {
 	const source = document.getText();
-	const kind = fileKindOf(document);
 	const activeRules = rules.filter((rule) => (rule.tier === 'free' || tier === 'paid') && (rule.fileKinds ?? SOURCE_CODE_ONLY).includes(kind));
 	const results: AnalysisFinding[] = [];
 	// Canonical rewriting undoes JavaScript workarounds, so it would only garble configuration formats.

@@ -1,4 +1,8 @@
 import { proContent } from '../edition';
+import type { FileKind } from '../engine/fileKinds';
+
+/** The editor languages a mission can open in. */
+export type ChallengeLanguage = 'javascript' | 'json' | 'yaml' | 'dockerfile' | 'terraform' | 'html';
 
 export interface Challenge {
 	id: string;
@@ -13,10 +17,16 @@ export interface Challenge {
 	/** One safe way to solve the mission, shown when reviewing it afterwards. */
 	exampleFix: string;
 	/** The editor language the snippet opens in. Missions are JavaScript unless they teach a config file. */
-	language?: 'javascript' | 'json';
+	language?: ChallengeLanguage;
+	/**
+	 * The kind of file the mission stands for. A mission opens in an untitled editor, which has no file name to
+	 * classify it by, so an untitled YAML buffer would otherwise get the generic config rules and never the
+	 * GitHub Actions ones. Left out, the document is classified as usual.
+	 */
+	fileKind?: FileKind;
 }
 
-export function challengeLanguage(challenge: Challenge): 'javascript' | 'json' {
+export function challengeLanguage(challenge: Challenge): ChallengeLanguage {
 	return challenge.language ?? 'javascript';
 }
 

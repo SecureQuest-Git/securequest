@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { App } from './app';
 import type { ProFeatures, TeamRuleScan } from './edition';
-import { analyzeDocument, fileKindOf } from './engine/analyzer';
+import { analyzeDocument, fileKindOf, hasFileKindOverride } from './engine/analyzer';
 import { canonicalize } from './engine/canonicalize';
 import { debounceByDocument } from './engine/debounce';
 import { CONFIG_KINDS, TEMPLATE_FILE } from './engine/fileKinds';
@@ -215,11 +215,14 @@ export function startScanner(app: App, { usageStore, proFeatures, scanCustomRule
 	const closeListener = vscode.workspace.onDidCloseTextDocument((document) => { scannedOnOpen.delete(document.uri.toString()); });
 	const updateDiagnosticsAfterTyping = debounceByDocument(updateDiagnostics, 500);
 	const changeListener = vscode.workspace.onDidChangeTextDocument((event) => {
-		if (['javascript', 'javascriptreact', 'typescript', 'typescriptreact'].includes(event.document.languageId)) {
-			updateDiagnosticsAfterTyping(event.document);
-			onCodeEdited(event.document);
-		} else if (['file', 'untitled'].includes(event.document.uri.scheme) && (TEMPLATE_FILE.test(event.document.fileName) || CONFIG_KINDS.includes(fileKindOf(event.document)))) {
-			updateDiagnosticsAfterTyping(event.document);
+		const document = event.document;
+		if (['javascript', 'javascriptreact', 'typescript', 'typescriptreact'].includes(document.languageId)) {
+			updateDiagnosticsAfterTyping(document);
+			onCodeEdited(document);
+		} else if (['file', 'untitled'].includes(document.uri.scheme) && (TEMPLATE_FILE.test(document.fileName) || hasFileKindOverride(document) || CONFIG_KINDS.includes(fileKindOf(document)))) {
+			// A mission can be a workflow, Dockerfile or HTML page, and it has to be graded as it is edited too.
+			updateDiagnosticsAfterTyping(document);
+			onCodeEdited(document);
 		}
 	});
 	// Saving scans every file type, so the limit line has to be able to appear in all of them.

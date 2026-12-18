@@ -2,8 +2,9 @@ import * as vscode from 'vscode';
 import type { App } from '../app';
 import { badgeDefinitions } from '../gamification/badges';
 import { buildChallengeReview, CHALLENGE_REVIEW_SCHEME } from '../gamification/challengeReview';
-import { Challenge, challengeDefinitions, challengeLanguage } from '../gamification/challenges';
-import { isChallengeSolved } from '../gamification/grading';
+import { setFileKindOverride } from '../engine/analyzer';
+import { Challenge, challengeDefinitions } from '../gamification/challenges';
+import { isChallengeSolved, openChallengeDocument } from '../gamification/grading';
 import { requirePaid } from '../licensing/gate';
 import { showBadgePopup, showXPPopup } from '../ui/webviewPanel';
 
@@ -80,8 +81,10 @@ export function registerMissions(app: App) {
 		if (!challenge) {
 			return;
 		}
-		const document = await vscode.workspace.openTextDocument({ language: challengeLanguage(challenge), content: challenge.vulnerableSnippet });
+		const document = await openChallengeDocument(challenge);
 		challengeDocuments.set(document.uri.toString(), challenge);
+		// Live findings in the editor follow the mission's file kind too, not just the grading.
+		setFileKindOverride(document.uri, challenge.fileKind);
 		await vscode.window.showTextDocument(document, { preview: false });
 		const replayNote = completed.has(challenge.id) ? ' (Replay: no XP this time.)' : '';
 		void vscode.window.showInformationMessage(`Hint: ${challenge.hint}${replayNote}`);
@@ -112,9 +115,16 @@ export function registerMissions(app: App) {
 		}
 	});
 
+	const closeMissionListener = vscode.workspace.onDidCloseTextDocument((document) => {
+		const key = document.uri.toString();
+		if (challengeDocuments.delete(key)) {
+			setFileKindOverride(document.uri, undefined);
+		}
+	});
+
 	return {
 		gradeChallengeDocument,
 		isMissionDocument: (document: vscode.TextDocument) => challengeDocuments.has(document.uri.toString()),
-		disposables: [challengeReviewProvider, challengeReviewChanged, startChallengeCommand, reviewChallengeCommand],
+		disposables: [challengeReviewProvider, challengeReviewChanged, startChallengeCommand, reviewChallengeCommand, closeMissionListener],
 	};
 }
