@@ -12,7 +12,6 @@ import { registerCodeActions } from './fixes/codeActions';
 import { quickFixes } from './fixes/quickFixes';
 import { requirePaid } from './licensing/gate';
 import { createLicenseStore, LicenseStore } from './licensing/license';
-import { createUsageStore } from './licensing/usage';
 import { startScanner } from './scanner';
 import { createStateStore } from './state/store';
 import { PetController } from './ui/pets';
@@ -25,8 +24,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 	const stateStore = createStateStore(context, { onRestored: () => refreshQuestViews() });
 	const licenseStore = createLicenseStore(context);
-	const usageStore = createUsageStore(context);
-	const questLogProvider = new QuestLogProvider(context, stateStore, licenseStore, usageStore);
+	const questLogProvider = new QuestLogProvider(context, stateStore, licenseStore);
 	const challengesViewProvider = new ChallengesViewProvider(context, stateStore, licenseStore);
 	const themesViewProvider = new ThemesViewProvider(context, licenseStore);
 	// Pro commands and views. Undefined in a build of the open-source repository, which has no src/pro.
@@ -66,7 +64,6 @@ export function activate(context: vscode.ExtensionContext) {
 
 	const missions = registerMissions(app);
 	const scanner = startScanner(app, {
-		usageStore,
 		proFeatures,
 		scanCustomRules,
 		onCodeEdited: (document) => { void missions.gradeChallengeDocument(document); },

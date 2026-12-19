@@ -96,7 +96,6 @@ and fixes earn up to 300 XP a day.
 | **Configuration files** | | Secrets, `package.json`, GitHub Actions, Dockerfiles, Terraform, Kubernetes |
 | **Learning** | Explanation with every warning | 51 challenge missions (one for every rule), AI explanations and secure rewrite suggestions |
 | **Tools** | Ignore quick fix | One-click fixes, team rules, professional dashboard, Markdown and CSV reports |
-| **Suggestions** | Up to 15 new ones a day | Unlimited |
 
 The download on [securequest.dev](https://securequest.dev/#install) includes both, and Pro features unlock with a license
 key. Buying Pro is how the project is funded: [see pricing](https://securequest.dev/#pricing).

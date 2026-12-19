@@ -8,9 +8,6 @@ import { CONFIG_KINDS, TEMPLATE_FILE } from './engine/fileKinds';
 import { badgeDefinitions } from './gamification/badges';
 import { getTodayString } from './gamification/quests';
 import { resolveFindings, TrackedFinding } from './gamification/resolution';
-import { getPurchaseUrl } from './licensing/license';
-import { createLimitLens } from './licensing/limitLens';
-import { FREE_DAILY_SUGGESTION_LIMIT, UsageStore } from './licensing/usage';
 import { describeFixes } from './rules/labels';
 import { DAILY_FIX_XP_CAP } from './state/store';
 import { showBadgePopup, showXPPopup } from './ui/webviewPanel';
@@ -35,7 +32,6 @@ const PROFESSIONAL_DENIED_FIX_MESSAGES = {
 const MAX_OPEN_SCAN_CHARS = 1_000_000;
 
 export interface ScannerOptions {
-	usageStore: UsageStore;
 	proFeatures: ProFeatures | undefined;
 	scanCustomRules(document: vscode.TextDocument): Promise<TeamRuleScan>;
 	/** Called on every edit to a JavaScript or TypeScript document. */
@@ -43,81 +39,18 @@ export interface ScannerOptions {
 }
 
 /** Scans documents as they are opened, edited and saved, shows the findings, and rewards fixes. */
-export function startScanner(app: App, { usageStore, proFeatures, scanCustomRules, onCodeEdited }: ScannerOptions) {
+export function startScanner(app: App, { proFeatures, scanCustomRules, onCodeEdited }: ScannerOptions) {
 	const { context, stateStore, licenseStore, refreshQuestViews, isProfessionalView, currentTheme } = app;
 	const diagnostics = vscode.languages.createDiagnosticCollection('be');
 	const customDiagnostics = vscode.languages.createDiagnosticCollection('be-team-rules');
 	const previousFindings = new Map<string, FindingSnapshot>();
-	const seenFindingKeys = new Map<string, Set<string>>();
-	const limitLens = createLimitLens(() => licenseStore.isPaid());
-	let quotaMessageShownAt = 0;
 	let capMessageShownOn = '';
-
-	function showQuotaReachedMessage() {
-		const now = Date.now();
-		if (now - quotaMessageShownAt < 60_000) {
-			return;
-		}
-		quotaMessageShownAt = now;
-		void vscode.window
-			.showInformationMessage(
-				`Free tier limit reached (${FREE_DAILY_SUGGESTION_LIMIT} suggestions/day). Upgrade for unlimited hints.`,
-				'Get Pro',
-				'Enter License Key'
-			)
-			.then((choice) => {
-				if (choice === 'Get Pro') {
-					const purchaseUrl = getPurchaseUrl();
-					if (purchaseUrl) {
-						void vscode.env.openExternal(vscode.Uri.parse(purchaseUrl));
-					} else {
-						void vscode.window.showWarningMessage('Configure securequest.purchaseUrl to open the SecureQuest Pro page.');
-					}
-				}
-				if (choice === 'Enter License Key') {
-					void vscode.commands.executeCommand('be.enterLicenseKey');
-				}
-			});
-	}
 
 	function updateDiagnostics(document: vscode.TextDocument) {
 		const tier = licenseStore.getTier();
 		const allFindings = analyzeDocument(document, tier);
-		const documentKey = document.uri.toString();
-		const allKeys = new Set(allFindings.map((finding) => finding.key));
-		const tracked = allFindings.filter((finding) => !finding.ignored);
-
-		let visible = tracked;
-		let hidden = 0;
-		if (tier === 'free') {
-			const seen = seenFindingKeys.get(documentKey) ?? usageStore.getSeenToday(documentKey);
-			const seenBefore = seen.size;
-			for (const key of seen) {
-				if (!allKeys.has(key)) {
-					seen.delete(key);
-				}
-			}
-			const forgotten = seenBefore - seen.size;
-			const remaining = usageStore.getRemainingFree();
-			const alreadySeen = tracked.filter((finding) => seen.has(finding.key));
-			const brandNew = tracked.filter((finding) => !seen.has(finding.key));
-			const newlySurfaced = brandNew.slice(0, remaining);
-
-			newlySurfaced.forEach((finding) => seen.add(finding.key));
-			seenFindingKeys.set(documentKey, seen);
-
-			if (newlySurfaced.length > 0 || forgotten > 0) {
-				void usageStore.recordSuggestionsShown(documentKey, seen, newlySurfaced.length);
-			}
-			hidden = brandNew.length - newlySurfaced.length;
-			if (hidden > 0) {
-				showQuotaReachedMessage();
-			}
-
-			visible = [...alreadySeen, ...newlySurfaced];
-		}
-
-		limitLens.setHidden(document.uri, hidden);
+		// Free users see every finding from the free rules; analyzeDocument already leaves out the Pro rules.
+		const visible = allFindings.filter((finding) => !finding.ignored);
 		diagnostics.set(document.uri, visible.map((finding) => finding.diagnostic));
 		return { findings: allFindings, visibleCount: visible.length };
 	}
@@ -225,8 +158,6 @@ export function startScanner(app: App, { usageStore, proFeatures, scanCustomRule
 			onCodeEdited(document);
 		}
 	});
-	// Saving scans every file type, so the limit line has to be able to appear in all of them.
-	const limitLensRegistration = vscode.languages.registerCodeLensProvider([{ scheme: 'file' }, { scheme: 'untitled' }], limitLens);
 	// The file that activated the extension is already open, so scan what is on screen now.
 	scanVisibleEditors();
 
@@ -242,6 +173,6 @@ export function startScanner(app: App, { usageStore, proFeatures, scanCustomRule
 	return {
 		/** Shows a document's current findings without rewarding anything, such as after the license changes. */
 		updateDiagnostics,
-		disposables: [diagnostics, customDiagnostics, saveListener, visibleEditorsListener, closeListener, changeListener, limitLens, limitLensRegistration, scanFileCommand],
+		disposables: [diagnostics, customDiagnostics, saveListener, visibleEditorsListener, closeListener, changeListener, scanFileCommand],
 	};
 }

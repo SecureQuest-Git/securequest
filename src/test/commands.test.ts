@@ -118,20 +118,12 @@ suite('commands', function () {
 		assert.ok(user.saw(/Configure securequest\.purchaseUrl/));
 	});
 
-	test('findings past the free limit are hidden, with one message that leads to the purchase page', async () => {
-		state.set('be.dailyUsage', { date: getTodayString(), suggestionsShown: 13 });
-		const document = await openFile(folder, 'many.js', 'eval(a);\neval(b);\neval(c);\neval(d);\n');
-		user.press = 'Get Pro';
+	test('free users see every finding from the free rules, with no daily limit', async () => {
+		const document = await openFile(folder, 'many.js', Array.from({ length: 40 }, (_, index) => `eval(input${index});\n`).join(''));
 		running = startExtension(state);
 		await wait(100);
-		assert.strictEqual(running.shown(document).length, 2);
-		assert.ok(user.saw(/^Free tier limit reached \(15 suggestions\/day\)/));
-		assert.deepStrictEqual(user.opened, ['https://securequest.dev/#pricing']);
-
-		const shown = user.messages.length;
-		await running.run('be.scanFile');
-		await wait(100);
-		assert.strictEqual(user.messages.length, shown, 'the limit message should not repeat within a minute');
+		assert.strictEqual(running.shown(document).length, 40);
+		assert.ok(!user.saw(/limit reached/i));
 	});
 
 	test('fixing issues pays at most the daily limit, and says when it is reached', async () => {

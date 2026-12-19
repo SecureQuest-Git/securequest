@@ -24,35 +24,7 @@ suite('regressions', function () {
 		removeFolder(folder);
 	});
 
-	const shownToday = () => (state.get('be.dailyUsage') as { suggestionsShown: number } | undefined)?.suggestionsShown;
 	const xp = () => (state.get('be.playerState') as { xp: number } | undefined)?.xp ?? 0;
-
-	test('reloading the window does not count the same findings against the free limit again', async () => {
-		const lines = (count: number) => Array.from({ length: count }, (_, index) => `eval(input${index});\n`).join('');
-		const document = await openFile(folder, 'limit.js', lines(5));
-		for (let reload = 0; reload < 5; reload += 1) {
-			running = startExtension(state);
-			await wait(100);
-			assert.strictEqual(shownToday(), 5, `after ${reload} reloads`);
-			assert.strictEqual(running.shown(document).length, 5, `after ${reload} reloads`);
-			running.stop();
-		}
-		// New findings still count, and the limit still holds.
-		await replaceText(document, lines(20));
-		await document.save();
-		running = startExtension(state);
-		await wait(100);
-		assert.strictEqual(shownToday(), 15);
-		assert.strictEqual(running.shown(document).length, 15);
-	});
-
-	test('usage saved by an older version still loads', async () => {
-		state.set('be.dailyUsage', { date: getTodayString(), suggestionsShown: 3 });
-		await openFile(folder, 'older.js', 'eval(input);\n');
-		running = startExtension(state);
-		await wait(100);
-		assert.strictEqual(shownToday(), 4);
-	});
 
 	const ignoreCases: Array<[string, string, string]> = [
 		['between JSX tags', 'const a = (\n  <div>\n    <p dangerouslySetInnerHTML={{ __html: x }} />\n  </div>\n);\n', '    {/* securequest-ignore */}'],

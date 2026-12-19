@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import { badgeDefinitions } from '../gamification/badges';
 import { LicenseStore } from '../licensing/license';
-import { FREE_DAILY_SUGGESTION_LIMIT, UsageStore } from '../licensing/usage';
 import { XP_PER_LEVEL, StateStore } from '../state/store';
 import { challengeDefinitions } from '../gamification/challenges';
 import { computeSkillScore, SkillScore, weakestCategory } from '../gamification/skillScore';
@@ -20,8 +19,7 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
 	constructor(
 		private readonly context: vscode.ExtensionContext,
 		private readonly stateStore: StateStore,
-		private readonly licenseStore?: LicenseStore,
-		private readonly usageStore?: UsageStore
+		private readonly licenseStore?: LicenseStore
 	) {}
 
 	resolveWebviewView(webviewView: vscode.WebviewView): void {
@@ -69,8 +67,8 @@ export class QuestLogProvider implements vscode.WebviewViewProvider {
 		const tier = this.licenseStore?.getTier?.() ?? 'free';
 		const theme = getTheme(this.context.globalState.get<string>(THEME_STATE_KEY, 'default'), tier === 'paid');
 		const tierLine = tier === 'paid'
-			? 'PRO — Unlimited suggestions'
-			: `FREE — ${this.usageStore?.getShownToday?.() ?? 0}/${FREE_DAILY_SUGGESTION_LIMIT} suggestions today`;
+			? 'PRO — All rules'
+			: 'FREE — 5 core rules';
 
 		const barHtml = Array.from({ length: segments }, (_, index) =>
 			`<div class="seg ${index < filledSegments ? 'filled' : ''}"></div>`
