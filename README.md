@@ -155,11 +155,12 @@ Bug reports, false positive reports and pull requests for the core are welcome.
    [`src/test/coreRules.test.ts`](src/test/coreRules.test.ts).
 4. Run `npm test` before opening a pull request.
 
-This repository is published from a private one that also holds Pro, so we apply accepted changes there and they appear
-here with the next update.
+This repository is published from a private one that also holds Pro, so accepted pull requests are applied there and
+published here with the next update. You stay the author of the commit that brings your change in, and we close your
+pull request with a link to it.
 
-By submitting a contribution you agree that it is licensed under the Apache License 2.0, as section 5 of the license
-describes.
+Contributions are licensed under the Apache License 2.0, and you keep the copyright. No CLA is needed. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the details.
 
 ## Security
 
