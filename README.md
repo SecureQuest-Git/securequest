@@ -91,7 +91,7 @@ and fixes earn up to 300 XP a day.
 | | This repository | SecureQuest Pro |
 | --- | --- | --- |
 | **License** | Apache 2.0 | Proprietary |
-| **Rules** | 5 core rules | 50 rules: the core rules, plus checks mapped to the OWASP Top 10:2025 |
+| **Rules** | 5 core rules | 52 rules: the core rules, plus checks mapped to the OWASP Top 10:2025 |
 | **Request-input tracking** | The engine (`src/engine/taint.ts`) | The rules that use it, such as SQL injection and path traversal |
 | **Configuration files** | | Secrets, `package.json`, GitHub Actions, Dockerfiles, Terraform, Kubernetes |
 | **Learning** | Explanation with every warning | 51 challenge missions (one for every rule), AI explanations and secure rewrite suggestions |

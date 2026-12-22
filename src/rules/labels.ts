@@ -11,6 +11,8 @@ export const ruleLabels: Record<string, string> = {
 	'jwt-algorithm-not-pinned': 'JWT algorithm not pinned',
 	'insecure-randomness': 'Insecure randomness',
 	'open-redirect': 'Open redirect',
+	'directory-listing': 'Directory listing',
+	'spoofable-rate-limit': 'Spoofable rate limit',
 	'insecure-cookie': 'Insecure cookie',
 	'nosql-injection': 'NoSQL injection',
 	'mass-assignment': 'Mass assignment',
