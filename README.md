@@ -23,7 +23,7 @@ SecureQuest is a VS Code extension that flags risky JavaScript and TypeScript on
 it's risky, and rewards verified fixes with XP, quests and badges.
 
 This repository is its **open-source core**, under the [Apache License 2.0](LICENSE): the scanning engine, the five
-free rules, the game layer, the free-tier limits and the license check. SecureQuest Pro is proprietary and
+free rules, the game layer and the license check. SecureQuest Pro is proprietary and
 [isn't included here](#open-source-vs-pro).
 
 <p align="center">
@@ -134,7 +134,7 @@ Development Host, with your build running.
 | [`src/rules/`](src/rules) | The five free rules, their labels and OWASP categories |
 | [`src/gamification/`](src/gamification) | Quests, badges, streaks, Skill Score, and deciding whether a fix is real |
 | [`src/state/`](src/state) | Saved progress, kept safe across several VS Code windows |
-| [`src/licensing/`](src/licensing) | License check and free-tier limits |
+| [`src/licensing/`](src/licensing) | License check and Pro gate |
 | [`src/ui/`](src/ui) | Sidebar, themes and Bug Buddies |
 | [`src/commands/`](src/commands), [`src/fixes/`](src/fixes) | Commands and quick fixes |
 | [`src/test/`](src/test) | Tests |
