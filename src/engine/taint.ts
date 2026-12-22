@@ -96,8 +96,9 @@ export function regexEnd(text: string, start: number): number {
  * Splits JavaScript or TypeScript into tokens, skipping comments. Template literals become string pieces
  * around their `${ }` code, so the code inside is tokenized too. It never throws: text that isn't
  * JavaScript, such as the markup in a component file, just becomes tokens nothing matches.
+ * Pass `comments` to collect the `[start, end)` span of every comment it skipped, in order.
  */
-export function tokenize(text: string): Token[] {
+export function tokenize(text: string, comments?: Array<[number, number]>): Token[] {
 	const tokens: Token[] = [];
 	const braces: Array<'brace' | 'template'> = [];
 	let index = 0;
@@ -135,11 +136,14 @@ export function tokenize(text: string): Token[] {
 			index += 1;
 		} else if (char === '/' && text[index + 1] === '/') {
 			const end = text.indexOf('\n', index);
-			index = end < 0 ? text.length : end;
+			const stop = end < 0 ? text.length : end;
+			comments?.push([index, stop]);
+			index = stop;
 		} else if (char === '/' && text[index + 1] === '*') {
 			const end = text.indexOf('*/', index + 2);
 			const stop = end < 0 ? text.length : end + 2;
 			newline ||= text.slice(index, stop).includes('\n');
+			comments?.push([index, stop]);
 			index = stop;
 		} else if (char === '\'' || char === '"') {
 			let position = index + 1;

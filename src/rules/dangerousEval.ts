@@ -1,7 +1,19 @@
 import { OWASP } from './owasp';
 import { Rule } from './types';
 
-const dangerousEvalPattern = /\b(?:eval\s*\(|(?:new\s+)?Function\s*\(|setTimeout\s*\(\s*['"`]|setInterval\s*\(\s*['"`])/g;
+/**
+ * eval or Function, unless the call can't carry anyone's input:
+ * - nothing inside: `eval()` evaluates nothing, and written that way it's almost always text naming the
+ *   function, such as a lint rule's description "Disallow the use of `eval()`";
+ * - only fixed strings, such as new Function('specifier', 'return import(specifier)'). The list is written
+ *   without overlapping spaces, so a failed match can't backtrack exponentially, and read for at most 20
+ *   strings of 1,000 characters, so many calls on one line don't each read to its end (quadratic).
+ */
+const ONLY_FIXED_STRINGS = String.raw`\s*(?:(['"])[^'"\\\n]{0,1000}\1\s*,\s*){0,20}(['"])[^'"\\\n]{0,1000}\2\s*\)`;
+const dangerousEvalPattern = new RegExp(
+	String.raw`\b(?:eval|(?:new\s+)?Function)\s*\((?!\s*\))(?!${ONLY_FIXED_STRINGS})|\b(?:setTimeout|setInterval)\s*\(\s*['"\x60]`,
+	'g'
+);
 
 export const dangerousEvalRule: Rule = {
 	id: 'dangerous-eval',

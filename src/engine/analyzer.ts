@@ -4,7 +4,7 @@ import { rules } from '../rules';
 import { Tier } from '../licensing/license';
 import { canonicalize, CanonicalText } from './canonicalize';
 import { classifyFile, FileKind } from './fileKinds';
-import { analyzeTaint, TaintView } from './taint';
+import { analyzeTaint, TaintView, tokenize } from './taint';
 
 export interface AnalysisFinding {
 	key: string;
@@ -29,6 +29,29 @@ const IGNORE_PREVIOUS_LINE = new RegExp(`^\\s*${IGNORE_COMMENT}`);
  * code is safe. It's treated like `securequest-ignore`: the finding stays present and adding the comment pays no XP.
  */
 const QUIET_WHEN_COMMENTED = new Set(['swallowed-exception']);
+/**
+ * Code inside a comment doesn't run, so a finding that starts in one is quiet: a comment that only mentions
+ * `eval()`, or a commented-out fix, is not a warning. Like an ignored finding it stays present, so
+ * commenting risky code out still pays no XP. A secret is the exception: in a comment it's still leaked.
+ */
+const LOUD_IN_COMMENTS = new Set(['hardcoded-secret']);
+
+/** Whether `offset` falls inside one of the sorted, non-overlapping `[start, end)` spans. */
+function insideSpan(spans: ReadonlyArray<[number, number]>, offset: number): boolean {
+	let low = 0;
+	let high = spans.length - 1;
+	while (low <= high) {
+		const mid = (low + high) >> 1;
+		if (offset < spans[mid][0]) {
+			high = mid - 1;
+		} else if (offset >= spans[mid][1]) {
+			low = mid + 1;
+		} else {
+			return true;
+		}
+	}
+	return false;
+}
 
 export function isIgnored(document: vscode.TextDocument, line: number): boolean {
 	if (IGNORE_SAME_LINE.test(document.lineAt(line).text)) {
@@ -116,6 +139,17 @@ export function analyzeDocument(document: vscode.TextDocument, tier: Tier, kind:
 	const canonical: CanonicalText = kind === 'code' ? canonicalize(source) : { text: source, changed: false, toOriginal: (index) => index };
 	// Only source code reads request input; the pass returns quickly for files that never mention it.
 	const taint = kind === 'code' && activeRules.some((rule) => rule.tracksRequestInput) ? analyzeTaint(source) : undefined;
+	let comments: Array<[number, number]> | undefined;
+	const inComment = (offset: number): boolean => {
+		if (kind !== 'code') {
+			return false;
+		}
+		if (!comments) {
+			comments = [];
+			tokenize(source, comments);
+		}
+		return insideSpan(comments, offset);
+	};
 
 	for (const rule of activeRules) {
 		const taintView: TaintView | undefined = rule.tracksRequestInput ? taint?.viewFor(rule.id) : undefined;
@@ -129,7 +163,8 @@ export function analyzeDocument(document: vscode.TextDocument, tier: Tier, kind:
 				document.positionAt((finding.index ?? 0) + (finding.length ?? 0))
 			);
 			// Only the comment-free copy matches this span, so a comment is what separates it from the raw pattern.
-			const quietComment = QUIET_WHEN_COMMENTED.has(rule.id) && rule.scan(document.getText(range)).length === 0;
+			const quietComment = (QUIET_WHEN_COMMENTED.has(rule.id) && rule.scan(document.getText(range)).length === 0)
+				|| (!LOUD_IN_COMMENTS.has(rule.id) && inComment(document.offsetAt(range.start)));
 			const diagnostic = new vscode.Diagnostic(
 				range,
 				message,

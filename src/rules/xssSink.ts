@@ -1,7 +1,8 @@
 import { OWASP } from './owasp';
 import { Rule } from './types';
 
-const xssSinkPattern = /(?:\.(?:innerHTML|outerHTML)\s*\+?=(?!=)(?!\s*(['"`])[^'"`$\n]*\1\s*(?:[;,)}]|$)))|document\.write\s*\(|dangerouslySetInnerHTML\s*=|\.insertAdjacentHTML\s*\(|\.createContextualFragment\s*\(/gm;
+// An empty document.write() writes nothing: written that way it's text naming the function, not a call.
+const xssSinkPattern = /(?:\.(?:innerHTML|outerHTML)\s*\+?=(?!=)(?!\s*(['"`])[^'"`$\n]*\1\s*(?:[;,)}]|$)))|document\.write(?:ln)?\s*\((?!\s*\))|dangerouslySetInnerHTML\s*=|\.insertAdjacentHTML\s*\(|\.createContextualFragment\s*\(/gm;
 
 export const xssSinkRule: Rule = {
 	id: 'xss-sink',

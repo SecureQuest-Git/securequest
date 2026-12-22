@@ -2,7 +2,25 @@ import { TOKEN_FORMATS } from './tokenFormats';
 import { OWASP } from './owasp';
 import { Rule, RuleFinding } from './types';
 
-const secretPattern = /\b(?:api[_-]?key|token|secret|password)\b\s*[:=]\s*[\'"`]([^\'"`\r\n]{8,})[\'"`]/gi;
+/**
+ * A secret assigned to a name that is, or ends in, a secret word: `password`, but also `cookieSecret`,
+ * `cryptoKey` or `DB_PASSWORD`. Group 1 is the start of the name, group 2 the secret word, group 3 the value.
+ * The name is read at most 40 characters before the word, so a long identifier can't make it slow.
+ */
+const secretPattern = /(?<![\w$])([\w$]{0,40}?)(api[_-]?key|token|secret|password|passwd|(?:crypto|encryption|signing|private|session|master|hmac)[_-]?key)(?![\w$])\s*[:=]\s*[\'"`]([^\'"`\r\n]{8,})[\'"`]/gi;
+const BARE_SECRET_WORD = /^(?:api[_-]?key|token|secret|password)$/i;
+
+/**
+ * A longer name catches more secrets, and more look-alikes: `RESET_PASSWORD = '/reset-password'`, a
+ * `csrfToken: '{{csrftoken}}'` placeholder, an environment variable's name or a sentence. Those are skipped.
+ */
+function looksLikeSecretValue(name: string, value: string): boolean {
+	if (/\s|\{\{|\$\{|<%/.test(value) || /^[/.]/.test(value) || /^[A-Z][A-Z0-9_]+$/.test(value)) {
+		return false;
+	}
+	const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return !letters(name).includes(letters(value));
+}
 /** Keys whose format gives them away, such as AWS, GitHub and Stripe keys, whatever the variable is called. */
 const knownTokenPattern = new RegExp(TOKEN_FORMATS.source, 'g');
 /**
@@ -22,14 +40,19 @@ export const hardcodedSecretsRule: Rule = {
 	owaspCategory: OWASP.authenticationFailures,
 	explanation: 'Load secrets from the environment or a secrets manager, and rotate any value that has been committed.',
 	scan(text) {
-		const findings: RuleFinding[] = Array.from(text.matchAll(secretPattern), (match) => ({
-			index: match.index ?? 0,
-			length: match[0].length,
-			message: 'Possible hardcoded secret detected.',
-			// Renaming the variable doesn't fix a leak: the value has to leave the file.
-			evidence: match[1],
-			xp: 10,
-		}));
+		const findings: RuleFinding[] = Array.from(text.matchAll(secretPattern))
+			// A bare `password = '...'` is flagged as before; longer names are checked.
+			// A value with ${ } in it is built at runtime, such as SQL text "password = '${hash}'", not a literal.
+			.filter(([, , , value]) => !value.includes('${'))
+			.filter(([, prefix, word, value]) => (prefix === '' && BARE_SECRET_WORD.test(word)) || looksLikeSecretValue(prefix + word, value))
+			.map((match) => ({
+				index: match.index ?? 0,
+				length: match[0].length,
+				message: 'Possible hardcoded secret detected.',
+				// Renaming the variable doesn't fix a leak: the value has to leave the file.
+				evidence: match[3],
+				xp: 10,
+			}));
 		const formatted = [
 			...Array.from(text.matchAll(knownTokenPattern), (match) => ({ match, message: 'Hardcoded credential detected: this looks like a real API key or access token.' })),
 			...Array.from(text.matchAll(privateKeyPattern), (match) => ({ match, message: 'Hardcoded private key detected.' })),
