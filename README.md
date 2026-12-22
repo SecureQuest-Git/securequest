@@ -27,7 +27,13 @@ free rules, the game layer, the free-tier limits and the license check. SecureQu
 [isn't included here](#open-source-vs-pro).
 
 <p align="center">
-  <img src="https://securequest.dev/img/shot-finding.png?v=4" alt="VS Code with SecureQuest warnings on a hardcoded key, a SQL query and a weak hash, next to the Quest Log sidebar" width="820">
+  <img src="img/free-version.png" alt="The open-source build in VS Code: the sidebar reads Free, 5 core rules, and a hardcoded key and a weak hash are flagged in the code" width="820">
+  <br>
+  <em>The free version, built from this repository.</em>
+</p>
+
+<p align="center">
+  <img src="https://securequest.dev/img/shot-finding.png?v=5" alt="VS Code with SecureQuest warnings on a hardcoded key, a SQL query and a weak hash, next to the Quest Log sidebar" width="820">
   <br>
   <em>The full SecureQuest build with Pro active. The SQL check, missions, AI help and one-click fix are Pro features.</em>
 </p>
@@ -94,7 +100,7 @@ and fixes earn up to 300 XP a day.
 | **Rules** | 5 core rules | 52 rules: the core rules, plus checks mapped to the OWASP Top 10:2025 |
 | **Request-input tracking** | The engine (`src/engine/taint.ts`) | The rules that use it, such as SQL injection and path traversal |
 | **Configuration files** | | Secrets, `package.json`, GitHub Actions, Dockerfiles, Terraform, Kubernetes |
-| **Learning** | Explanation with every warning | 51 challenge missions (one for every rule), AI explanations and secure rewrite suggestions |
+| **Learning** | Explanation with every warning | 53 challenge missions (one for every rule), AI explanations and secure rewrite suggestions |
 | **Tools** | Ignore quick fix | One-click fixes, team rules, professional dashboard, Markdown and CSV reports |
 
 The download on [securequest.dev](https://securequest.dev/#install) includes both, and Pro features unlock with a license
