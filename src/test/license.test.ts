@@ -46,6 +46,12 @@ suite('license: Gumroad membership state', function () {
 		['active membership', purchase({}), true],
 		['verification failure', { success: false, message: 'not found' }, false],
 		['refunded purchase', purchase({ refunded: true }), false],
+		['refunded purchase with an empty subscription id', purchase({ refunded: true, subscription_id: '' }), false],
+		['restarted membership whose first charge was refunded', purchase({ refunded: true, subscription_id: 'sub' }), true],
+		['refunded membership that was cancelled', purchase({ refunded: true, subscription_id: 'sub', subscription_cancelled_at: '2026-10-14T00:00:00Z' }), false],
+		['refunded membership that ended', purchase({ refunded: true, subscription_id: 'sub', subscription_ended_at: '2026-10-14T00:00:00Z' }), false],
+		['chargebacked membership', purchase({ chargebacked: true, subscription_id: 'sub' }), false],
+		['disputed membership', purchase({ disputed: true, subscription_id: 'sub' }), false],
 		['chargebacked purchase', purchase({ chargebacked: true }), false],
 		['open or lost dispute', purchase({ disputed: true }), false],
 		['won dispute', purchase({ disputed: true, dispute_won: true }), true],
@@ -97,6 +103,22 @@ suite('license: Gumroad membership state', function () {
 			assert.strictEqual(store.isPaid(), false);
 			assert.strictEqual(store.getTier(), 'free');
 		});
+	});
+
+	test('tells a disabled key apart from an unknown one, and downgrades for both', async () => {
+		const replies: Array<[string, string]> = [
+			['{"success":false,"message":"This license key has been disabled."}', 'disabled'],
+			['{"success":false,"message":"That license does not exist for the provided product."}', 'invalid'],
+			['<html>not JSON</html>', 'invalid'],
+		];
+		for (const [body, expected] of replies) {
+			await withFetch(async () => new Response(body, { status: 404 }), async () => {
+				const store = createLicenseStore(paidContext('existing-key', 0));
+				assert.strictEqual(await store.activate('some-key'), expected);
+				assert.strictEqual(await store.refreshIfStale(), true);
+				assert.strictEqual(store.isPaid(), false);
+			});
+		}
 	});
 
 	test('downgrades when Gumroad reports an inactive purchase', async () => {

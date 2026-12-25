@@ -19,6 +19,8 @@ export function registerLicenseCommands(app: App, updateDiagnostics: (document: 
 					void vscode.commands.executeCommand('be.toggleProfessionalView');
 				}
 			});
+		} else if (result === 'disabled') {
+			void vscode.window.showWarningMessage('This license key has been disabled, which usually means its payment was refunded. If you have an active membership, email support@securequest.dev and we\'ll turn it back on.');
 		} else if (result === 'invalid') {
 			void vscode.window.showWarningMessage("That license key wasn't recognized, or the membership has ended.");
 		} else {

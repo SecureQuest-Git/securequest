@@ -61,6 +61,16 @@ suite('commands', function () {
 		assert.strictEqual(tier(), 'free');
 	});
 
+	test('a disabled key says so and points to support', async () => {
+		running = startExtension(state);
+		gumroadReplies(async () => new Response('{"success":false,"message":"This license key has been disabled."}', { status: 404 }));
+		user.replies = ['KEY'];
+		await running.run('be.enterLicenseKey');
+		assert.ok(user.saw(/has been disabled.*support@securequest\.dev/));
+		assert.ok(!user.saw(/wasn't recognized/));
+		assert.strictEqual(tier(), 'free');
+	});
+
 	test('removing the license key needs confirmation', async () => {
 		state.set('be.license', { tier: 'paid', licenseKey: 'KEY', lastVerifiedAt: Date.now() });
 		running = startExtension(state);

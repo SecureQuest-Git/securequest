@@ -18,7 +18,7 @@ export interface LicenseState {
 	lastVerifiedAt?: number;
 }
 
-type VerifyResult = 'valid' | 'invalid' | 'unreachable';
+type VerifyResult = 'valid' | 'invalid' | 'disabled' | 'unreachable';
 const DEFAULT_LICENSE: LicenseState = { tier: 'free' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -30,7 +30,10 @@ export function isPurchaseActive(data: unknown, now: number = Date.now()): boole
 		return false;
 	}
 	const purchase = isRecord(data.purchase) ? data.purchase : {};
-	if (purchase.refunded === true || purchase.chargebacked === true) {
+	// A restarted membership keeps the key of its first charge, so that charge being refunded says nothing about
+	// whether it is paid for now. Gumroad disables the key on that refund, and only a paid restart enables it again.
+	const isMembership = typeof purchase.subscription_id === 'string' && purchase.subscription_id !== '';
+	if ((purchase.refunded === true && !isMembership) || purchase.chargebacked === true) {
 		return false;
 	}
 	if (purchase.disputed === true && purchase.dispute_won !== true) {
@@ -70,6 +73,16 @@ export function getPurchaseUrl(): string | undefined {
 	return normalizePurchaseUrl(vscode.workspace.getConfiguration('securequest').get<string>('purchaseUrl', DEFAULT_PURCHASE_URL));
 }
 
+/** Gumroad answers 404 for unknown and disabled keys alike, so only its message tells them apart. */
+async function isDisabledKey(response: Response): Promise<boolean> {
+	try {
+		const data: unknown = await response.json();
+		return isRecord(data) && typeof data.message === 'string' && /\bdisabled\b/i.test(data.message);
+	} catch {
+		return false;
+	}
+}
+
 async function verifyWithGumroad(key: string): Promise<VerifyResult> {
 	try {
 		const body = new URLSearchParams({
@@ -83,7 +96,7 @@ async function verifyWithGumroad(key: string): Promise<VerifyResult> {
 			signal: AbortSignal.timeout(8000),
 		});
 		if (response.status === 404) {
-			return 'invalid';
+			return await isDisabledKey(response) ? 'disabled' : 'invalid';
 		}
 		if (!response.ok) {
 			return 'unreachable';
@@ -114,7 +127,7 @@ export function createLicenseStore(context: vscode.ExtensionContext) {
 		isPaid(): boolean {
 			return readLicense().tier === 'paid';
 		},
-		async activate(key: string): Promise<'ok' | 'invalid' | 'unreachable'> {
+		async activate(key: string): Promise<'ok' | Exclude<VerifyResult, 'valid'>> {
 			const normalizedKey = key.trim();
 			if (isTestKey(normalizedKey)) {
 				await writeLicense({ tier: 'paid', licenseKey: normalizedKey, lastVerifiedAt: Date.now() });
@@ -149,7 +162,7 @@ export function createLicenseStore(context: vscode.ExtensionContext) {
 				await writeLicense({ ...state, lastVerifiedAt: Date.now() });
 				return false;
 			}
-			if (result === 'invalid') {
+			if (result === 'invalid' || result === 'disabled') {
 				await writeLicense(DEFAULT_LICENSE);
 				return true;
 			}
