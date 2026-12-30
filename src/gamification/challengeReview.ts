@@ -12,6 +12,11 @@ function codeBlock(code: string, language: string): string {
 	return `${fence}${language}\n${code.trimEnd()}\n${fence}`;
 }
 
+/** Hints and rule explanations are plain text: unescaped, Markdown would hide a tag such as <script>. */
+function escapeMarkdown(text: string): string {
+	return text.replace(/[\\`*_<>]/g, '\\$&');
+}
+
 function formatDate(iso: string): string {
 	const date = new Date(iso);
 	return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
@@ -32,10 +37,13 @@ export function buildChallengeReview(challenge: Challenge, solution: ChallengeSo
 		'',
 		codeBlock(challenge.vulnerableSnippet, challengeLanguage(challenge)),
 		'',
-		...(rule?.explanation ? ['## Why it was risky', '', rule.explanation, ''] : []),
+		'## Why it was risky',
+		'',
+		challenge.whyRisky,
+		'',
 		'## The hint',
 		'',
-		challenge.hint,
+		escapeMarkdown(challenge.hint),
 		'',
 		'## Your fix',
 		'',
@@ -47,6 +55,12 @@ export function buildChallengeReview(challenge: Challenge, solution: ChallengeSo
 		'',
 		codeBlock(challenge.exampleFix, challengeLanguage(challenge)),
 		'',
+		'### Why this fix works',
+		'',
+		challenge.whyFixWorks,
+		'',
+		// A rule's explanation is general advice on fixing it, so it belongs with the fix, not the risk.
+		...(rule?.explanation ? [`**In general:** ${escapeMarkdown(rule.explanation)}`, ''] : []),
 		'There is usually more than one good answer. Any fix that removes the risky pattern and keeps the code working passes.',
 		'',
 	];

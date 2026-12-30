@@ -9,7 +9,7 @@ function rule(id: string, owaspCategory?: string): Rule {
 }
 
 function mission(id: string, category: string): Challenge {
-	return { id, title: id, category, vulnerableSnippet: '', ruleId: 'r', hint: '', xpReward: 50, requiredCode: /x/, exampleFix: '' };
+	return { id, title: id, category, vulnerableSnippet: '', ruleId: 'r', hint: '', xpReward: 50, requiredCode: /x/, whyRisky: '', whyFixWorks: '', exampleFix: '' };
 }
 
 const rules = [rule('sqli', OWASP.injection), rule('weak-hash', OWASP.cryptographicFailures), rule('unsafe-regex')];

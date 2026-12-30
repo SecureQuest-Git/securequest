@@ -33,9 +33,13 @@ open-source/**
 !CHANGELOG.md
 terms/**
 # Local scratch files.
+CORS.js
+pulgin.js
 element.js
 q2.js
 try-carch.js
 test.js
 out/zz_probe.js
 server.js
+p1.html
+dockerq1.dockerfile

@@ -9,6 +9,8 @@ export interface Challenge {
 	title: string;
 	category: string;
 	vulnerableSnippet: string;
+	/** What an attacker could do with the vulnerable code, in Markdown. Shown when reviewing the mission. */
+	whyRisky: string;
 	ruleId: string;
 	hint: string;
 	xpReward: number;
@@ -16,6 +18,8 @@ export interface Challenge {
 	requiredCode: RegExp;
 	/** One safe way to solve the mission, shown when reviewing it afterwards. */
 	exampleFix: string;
+	/** Why `exampleFix` stops that attack, in Markdown, covering the parts of the code that matter. */
+	whyFixWorks: string;
 	/** The editor language the snippet opens in. Missions are JavaScript unless they teach a config file. */
 	language?: ChallengeLanguage;
 	/**
