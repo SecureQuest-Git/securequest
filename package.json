@@ -4,7 +4,7 @@
   "publisher": "SecureQuest",
   "author": "Tolani Oke-Steve",
   "description": "Security code scanner and secure coding trainer for JavaScript and TypeScript. Learn why each finding is risky and earn XP for verified fixes. Pro adds OWASP Top 10 checks, config file checks (secrets, GitHub Actions, Dockerfiles, Terraform, Kubernetes), AI explanations, and challenge missions.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "icon": "media/icon.png",
   "license": "Apache-2.0",
   "bugs": {
