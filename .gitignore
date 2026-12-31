@@ -5,3 +5,8 @@ node_modules
 *.vsix
 graphify-out/
 .claude/settings.local.json
+# Images nothing here uses.
+/img/chest.png
+/img/goblin.jpg
+/img/knight-1.png
+/img/knight-2.png
