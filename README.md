@@ -22,6 +22,12 @@
 SecureQuest is a VS Code extension that flags risky JavaScript and TypeScript on the line as you work, explains why
 it's risky, and rewards verified fixes with XP, quests and badges.
 
+<p align="center">
+  <img src="img/fix-xp-buddy.gif" alt="A weak MD5 hash with a pixel cat walking on it is changed to SHA-256 and saved. A popup reads plus 10 XP, Fixed: Weak hash, and the cat falls asleep on the clean file" width="820">
+  <br>
+  <em>Fix it, save it, collect the XP. All of this is in the open-source core.</em>
+</p>
+
 This repository is its **open-source core**, under the [Apache License 2.0](LICENSE): the scanning engine, the five
 free rules, the game layer and the license check. SecureQuest Pro is proprietary and
 [isn't included here](#open-source-vs-pro).
