@@ -38,12 +38,6 @@ free rules, the game layer and the license check. SecureQuest Pro is proprietary
   <em>The free version, built from this repository.</em>
 </p>
 
-<p align="center">
-  <img src="https://securequest.dev/img/shot-finding.png?v=5" alt="VS Code with SecureQuest warnings on a hardcoded key, a SQL query and a weak hash, next to the Quest Log sidebar" width="820">
-  <br>
-  <em>The full SecureQuest build with Pro active. The SQL check, missions, AI help and one-click fix are Pro features.</em>
-</p>
-
 ## Quick start
 
 **To use SecureQuest,** download `securequest.vsix` from [securequest.dev](https://securequest.dev/#install), then run this
